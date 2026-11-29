@@ -34,6 +34,7 @@ import {
   itineraryApi,
   ItineraryDetailItem,
   ItineraryItem,
+  uploadApi,
 } from '@/src/services/api';
 import { aiService } from '@/src/services/aiService';
 import { authStorage } from '@/src/services/authStorage';
@@ -152,6 +153,8 @@ export default function ItineraryScreen() {
   const manualDays = tripDayCount(manualStartDate, manualEndDate) || 0;
   const [manualBudgetFormatted, setManualBudgetFormatted] = useState<string>('5,000,000');
   const [manualCover, setManualCover] = useState<string>(COVER_PRESETS[0].url);
+  const [aiCover, setAiCover] = useState<string>('');
+  const [uploadingCover, setUploadingCover] = useState<boolean>(false);
   const [manualGroup, setManualGroup] = useState<string>('solo');
   const [manualTravelStyle, setManualTravelStyle] = useState<string>('Nghỉ dưỡng & Khám phá');
   const [manualIsPublic, setManualIsPublic] = useState<boolean>(true);
@@ -357,27 +360,74 @@ export default function ItineraryScreen() {
     }
   };
 
-  // ─── CHỌN ẢNH TỪ MÁY DÙNG EXPO-IMAGE-PICKER ────────────────
-  const handlePickCoverImage = async () => {
+  // ─── CHỌN & UPLOAD ẢNH BÌA LÊN CLOUDINARY ─────────────────
+  const pickAndUploadCover = async (onUploaded: (cloudUrl: string) => void) => {
     try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (perm.status !== 'granted') {
+        showToast({
+          kind: 'info',
+          title: 'Cần quyền thư viện ảnh',
+          message: 'Vui lòng cấp quyền truy cập ảnh để tải ảnh bìa lên Cloud.',
+        });
+        return;
+      }
+
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         allowsEditing: true,
         aspect: [16, 9],
-        quality: 0.8,
+        quality: 0.85,
       });
 
-      if (!result.canceled && result.assets && result.assets.length > 0) {
-        setManualCover(result.assets[0].uri);
+      if (result.canceled || !result.assets || result.assets.length === 0) return;
+      const asset = result.assets[0];
+      if (asset.fileSize && asset.fileSize > 15 * 1024 * 1024) {
+        showToast({
+          kind: 'error',
+          title: 'Ảnh quá lớn',
+          message: 'Dung lượng ảnh bìa tối đa 15MB.',
+        });
+        return;
       }
-    } catch {
+
+      setUploadingCover(true);
+      const cloudUrl = await uploadApi.uploadSingle(
+        asset.uri,
+        asset.fileName || undefined,
+        asset.mimeType || undefined
+      );
+      if (cloudUrl) {
+        onUploaded(cloudUrl);
+        showToast({
+          kind: 'success',
+          title: 'Đã tải ảnh bìa lên Cloud',
+          message: 'Ảnh bìa đã được lưu trữ an toàn trên Cloudinary.',
+        });
+      }
+    } catch (err: any) {
       showToast({
         kind: 'error',
-        title: 'Lỗi chọn ảnh',
-        message: 'Không thể mở thư viện ảnh trên thiết bị.',
+        title: 'Tải ảnh bìa thất bại',
+        message: err?.message || 'Không thể tải ảnh bìa lên Cloudinary. Vui lòng thử lại.',
       });
+    } finally {
+      setUploadingCover(false);
     }
   };
+
+  const ensureCloudCoverUrl = async (rawUrl: string, fallbackUrl: string): Promise<string> => {
+    const trimmed = (rawUrl || '').trim();
+    if (!trimmed) return fallbackUrl;
+    if (/^(file|content|ph):\/\//i.test(trimmed)) {
+      const uploaded = await uploadApi.uploadSingle(trimmed);
+      return uploaded || fallbackUrl;
+    }
+    return trimmed;
+  };
+
+  const handlePickCoverImage = () => pickAndUploadCover(setManualCover);
+  const handlePickAiCoverImage = () => pickAndUploadCover(setAiCover);
 
   // ─── MANUAL TRIP CREATION ────────────────────────────────
   const handleCreateManualTrip = async () => {
@@ -442,13 +492,14 @@ export default function ItineraryScreen() {
 
     try {
       setSubmittingManual(true);
+      const finalCoverUrl = await ensureCloudCoverUrl(manualCover, COVER_PRESETS[0].url);
       const created = await itineraryApi.createItinerary({
         title: manualTitle.trim(),
         destination: manualDest.trim(),
         startDate: manualStartDate.trim() || undefined,
         endDate: manualEndDate.trim() || undefined,
         budgetTotal: budget,
-        coverImageUrl: manualCover,
+        coverImageUrl: finalCoverUrl,
         status: 'UPCOMING',
         isAiGenerated: false,
         groupType: ({ solo: 'Cá nhân', couple: 'Cặp đôi', friends: 'Nhóm bạn', family: 'Gia đình' } as Record<string, string>)[manualGroup],
@@ -653,6 +704,7 @@ BẮT BUỘC TRẢ VỀ DUY NHẤT 1 ĐỐI TƯỢNG JSON HỢP LỆ (KHÔNG DÙ
       }
 
       const presetCover = COVER_PRESETS.find(c => c.label.includes(aiDest))?.url || COVER_PRESETS[0].url;
+      const finalAiCover = await ensureCloudCoverUrl(aiCover, presetCover);
       const tripTitle = (parsedData.title && String(parsedData.title).trim())
         ? String(parsedData.title).trim()
         : `Khám phá ${aiDest.replace(/,\s*Việt Nam$/i, '').trim()} (${aiDays}N${Math.max(1, aiDays - 1)}Đ)`;
@@ -663,7 +715,7 @@ BẮT BUỘC TRẢ VỀ DUY NHẤT 1 ĐỐI TƯỢNG JSON HỢP LỆ (KHÔNG DÙ
         startDate: aiStartDate.trim() || undefined,
         endDate: aiEndDate.trim() || undefined,
         budgetTotal: budgetOption.budgetVal * (aiCompanion === 'friends' ? 3 : aiCompanion === 'couple' ? 2 : 1),
-        coverImageUrl: presetCover,
+        coverImageUrl: finalAiCover,
         status: 'UPCOMING',
         isAiGenerated: true,
         groupType: companionObj.label,
@@ -1063,10 +1115,48 @@ BẮT BUỘC TRẢ VỀ DUY NHẤT 1 ĐỐI TƯỢNG JSON HỢP LỆ (KHÔNG DÙ
                 multiline
               />
 
+              {/* 7. Ảnh bìa đại diện (Cloud) */}
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 16 }}>
+                <Text style={styles.aiInputLabel}>7. Ảnh bìa đại diện (tùy chọn)</Text>
+                <TouchableOpacity
+                  onPress={handlePickAiCoverImage}
+                  disabled={uploadingCover}
+                  style={[styles.uploadPhotoBtn, uploadingCover && { opacity: 0.6 }]}>
+                  {uploadingCover ? (
+                    <ActivityIndicator size="small" color={DS_COLOR.accent} style={{ marginRight: 5 }} />
+                  ) : (
+                    <FontAwesome name="camera" size={12} color={DS_COLOR.accent} style={{ marginRight: 5 }} />
+                  )}
+                  <Text style={styles.uploadPhotoBtnText}>
+                    {uploadingCover ? 'Đang tải...' : 'Chọn ảnh từ máy'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+              {aiCover ? (
+                <View style={styles.coverPreviewBox}>
+                  <Image source={{ uri: aiCover }} style={styles.coverPreviewImage} resizeMode="cover" />
+                </View>
+              ) : null}
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.presetScroll}>
+                {COVER_PRESETS.map((p, idx) => {
+                  const isSelected = aiCover === p.url;
+                  return (
+                    <TouchableOpacity
+                      key={idx}
+                      style={[styles.presetCard, isSelected && styles.presetCardActive]}
+                      onPress={() => setAiCover(p.url)}>
+                      <Image source={{ uri: p.url }} style={styles.presetImage} />
+                      <Text style={styles.presetLabel} numberOfLines={1}>{p.label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+
               {/* Submit CTA */}
               <TouchableOpacity
                 activeOpacity={0.88}
-                style={styles.submitAiBtn}
+                disabled={uploadingCover}
+                style={[styles.submitAiBtn, uploadingCover && { opacity: 0.6 }]}
                 onPress={handleStartAIGeneration}>
                 <Text style={styles.submitAiBtnText}>Lập Tour Cùng AI</Text>
               </TouchableOpacity>
@@ -1256,9 +1346,16 @@ BẮT BUỘC TRẢ VỀ DUY NHẤT 1 ĐỐI TƯỢNG JSON HỢP LỆ (KHÔNG DÙ
               <Text style={styles.aiInputLabel}>Ảnh bìa đại diện</Text>
               <TouchableOpacity
                 onPress={handlePickCoverImage}
-                style={styles.uploadPhotoBtn}>
-                <FontAwesome name="camera" size={12} color={DS_COLOR.accent} style={{ marginRight: 5 }} />
-                <Text style={styles.uploadPhotoBtnText}>Chọn ảnh từ máy</Text>
+                disabled={uploadingCover}
+                style={[styles.uploadPhotoBtn, uploadingCover && { opacity: 0.6 }]}>
+                {uploadingCover ? (
+                  <ActivityIndicator size="small" color={DS_COLOR.accent} style={{ marginRight: 5 }} />
+                ) : (
+                  <FontAwesome name="camera" size={12} color={DS_COLOR.accent} style={{ marginRight: 5 }} />
+                )}
+                <Text style={styles.uploadPhotoBtnText}>
+                  {uploadingCover ? 'Đang tải...' : 'Chọn ảnh từ máy'}
+                </Text>
               </TouchableOpacity>
             </View>
 

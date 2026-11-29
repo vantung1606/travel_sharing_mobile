@@ -46,7 +46,11 @@ type ExploreRow =
 
 export default function ExploreScreen() {
   const router = useRouter();
-  const { q, placeId } = useLocalSearchParams<{ q?: string | string[]; placeId?: string | string[] }>();
+  const { q, placeId, view } = useLocalSearchParams<{
+    q?: string | string[];
+    placeId?: string | string[];
+    view?: string | string[];
+  }>();
   const scrollRef = useRef<FlatList<ExploreRow>>(null);
   const { width: screenWidth } = useWindowDimensions();
   const isSmallScreen = screenWidth < 380;
@@ -122,6 +126,15 @@ export default function ExploreScreen() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (query?.trim()) setSearchQuery(query.trim());
   }, [q]);
+
+  useEffect(() => {
+    const requestedView = Array.isArray(view) ? view[0] : view;
+    if (requestedView === 'submitted' || requestedView === 'saved' || requestedView === 'explore') {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setViewMode(requestedView);
+      router.setParams({ view: undefined });
+    }
+  }, [view, router]);
 
   // Gõ tới đâu gọi API tới đó là lỗi cũ: mỗi ký tự = 1 request. Giờ chỉ gọi
   // sau khi người dùng dừng gõ ~320ms.

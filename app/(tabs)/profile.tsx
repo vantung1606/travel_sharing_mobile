@@ -1221,6 +1221,9 @@ export default function ProfileScreen() {
           setBadgesModalVisible(true);
         }}
         onViewFootprint={openFootprint}
+        onViewSubmittedPlaces={() => router.push({ pathname: '/(tabs)/explore', params: { view: 'submitted' } })}
+        onViewSaved={() => setActiveTab('saved')}
+        onRefreshAccount={() => void onRefresh()}
         onLogout={handleLogout}
       />
 

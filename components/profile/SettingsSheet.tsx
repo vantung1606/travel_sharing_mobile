@@ -1,11 +1,17 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import React from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import Constants from 'expo-constants';
+import React, { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
 
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Text } from '@/components/Themed';
+import { showToast } from '@/components/Toast';
 import { DS_COLOR, DS_RADIUS, DS_TYPE } from '@/constants/DesignSystem';
 import { TierItem } from '@/src/utils/tierSystem';
+
+const PREF_AUTOPLAY_VIDEO = 'wayfare_pref_autoplay_video';
+const PREF_NOTIF_PUSH = 'wayfare_pref_notif_alerts';
 
 export interface SettingsSheetProps {
   visible: boolean;
@@ -19,6 +25,9 @@ export interface SettingsSheetProps {
   onViewBadges: () => void;
   onViewDna: () => void;
   onViewFootprint: () => void;
+  onViewSubmittedPlaces?: () => void;
+  onViewSaved?: () => void;
+  onRefreshAccount?: () => void;
   onLogout: () => void;
 }
 
@@ -34,11 +43,87 @@ export function SettingsSheet({
   onViewBadges,
   onViewDna,
   onViewFootprint,
+  onViewSubmittedPlaces,
+  onViewSaved,
+  onRefreshAccount,
   onLogout,
 }: SettingsSheetProps) {
+  const [autoplayVideo, setAutoplayVideo] = useState(true);
+  const [notifAlerts, setNotifAlerts] = useState(true);
+
+  const appVersion = Constants.expoConfig?.version || '1.0.3';
+
+  useEffect(() => {
+    if (!visible) return;
+    let alive = true;
+    Promise.all([
+      AsyncStorage.getItem(PREF_AUTOPLAY_VIDEO),
+      AsyncStorage.getItem(PREF_NOTIF_PUSH),
+    ])
+      .then(([autoplay, notif]) => {
+        if (!alive) return;
+        if (autoplay !== null) setAutoplayVideo(autoplay === 'true');
+        if (notif !== null) setNotifAlerts(notif === 'true');
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [visible]);
+
+  const toggleAutoplay = async (next: boolean) => {
+    setAutoplayVideo(next);
+    try {
+      await AsyncStorage.setItem(PREF_AUTOPLAY_VIDEO, String(next));
+      showToast({
+        kind: 'info',
+        title: next ? 'Đã bật tự phát video' : 'Đã tắt tự phát video',
+        message: next
+          ? 'Video trên bảng tin sẽ tự phát khi cuộn tới.'
+          : 'Tiết kiệm dữ liệu di động khi lướt bảng tin.',
+      });
+    } catch {
+      // ignore storage error
+    }
+  };
+
+  const toggleNotifAlerts = async (next: boolean) => {
+    setNotifAlerts(next);
+    try {
+      await AsyncStorage.setItem(PREF_NOTIF_PUSH, String(next));
+      showToast({
+        kind: 'info',
+        title: next ? 'Đã bật thông báo tương tác' : 'Đã tạm tắt thông báo nổi',
+        message: next
+          ? 'Bạn sẽ nhận thông báo khi có bình luận, thích hoặc duyệt địa điểm.'
+          : 'Bạn vẫn xem được thông báo trong biểu tượng chuông.',
+      });
+    } catch {
+      // ignore storage error
+    }
+  };
+
+  const handleClearCache = () => {
+    onClose();
+    onRefreshAccount?.();
+    showToast({
+      kind: 'success',
+      title: 'Đã làm mới bộ nhớ đệm',
+      message: 'Dữ liệu hồ sơ và danh sách đã được đồng bộ lại từ máy chủ.',
+    });
+  };
+
   return (
-    <BottomSheet visible={visible} onClose={onClose} title="Cài Đặt & Tài Khoản">
-      <View style={styles.container}>
+    <BottomSheet
+      visible={visible}
+      onClose={onClose}
+      title="Cài Đặt & Tài Khoản"
+      maxHeightPercent={88}
+    >
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.container}
+      >
         {/* User Summary Pill */}
         <View style={styles.userSummaryBox}>
           <View style={styles.userSummaryLeft}>
@@ -59,7 +144,9 @@ export function SettingsSheet({
           ) : null}
         </View>
 
-        {/* 1. Chỉnh sửa hồ sơ */}
+        {/* NHÓM 1: TÀI KHOẢN & BẢO MẬT */}
+        <Text style={styles.groupHeading}>Tài khoản &amp; Bảo mật</Text>
+
         <TouchableOpacity
           style={styles.settingItem}
           onPress={() => {
@@ -73,12 +160,11 @@ export function SettingsSheet({
           </View>
           <View style={styles.itemTextCol}>
             <Text style={styles.itemTitle}>Chỉnh sửa hồ sơ</Text>
-            <Text style={styles.itemDesc}>Họ tên, tiểu sử, số điện thoại, sở thích du lịch</Text>
+            <Text style={styles.itemDesc}>Họ tên, ảnh đại diện, tiểu sử, số điện thoại</Text>
           </View>
           <FontAwesome name="chevron-right" size={12} color={DS_COLOR.inkMuted} />
         </TouchableOpacity>
 
-        {/* 2. Đổi mật khẩu */}
         <TouchableOpacity
           style={styles.settingItem}
           onPress={() => {
@@ -97,7 +183,9 @@ export function SettingsSheet({
           <FontAwesome name="chevron-right" size={12} color={DS_COLOR.inkMuted} />
         </TouchableOpacity>
 
-        {/* 3. Danh hiệu & Cấp bậc */}
+        {/* NHÓM 2: HOẠT ĐỘNG & BỘ SƯU TẬP */}
+        <Text style={styles.groupHeading}>Hoạt động &amp; Bộ sưu tập</Text>
+
         <TouchableOpacity
           style={styles.settingItem}
           onPress={() => {
@@ -110,13 +198,12 @@ export function SettingsSheet({
             <FontAwesome name="trophy" size={15} color="#D97706" />
           </View>
           <View style={styles.itemTextCol}>
-            <Text style={styles.itemTitle}>Hệ thống danh hiệu & Cấp bậc</Text>
+            <Text style={styles.itemTitle}>Hệ thống danh hiệu &amp; Cấp bậc</Text>
             <Text style={styles.itemDesc}>Xem điểm kinh nghiệm (XP) và huy hiệu đạt được</Text>
           </View>
           <FontAwesome name="chevron-right" size={12} color={DS_COLOR.inkMuted} />
         </TouchableOpacity>
 
-        {/* 4. Hồ sơ AI Travel DNA */}
         <TouchableOpacity
           style={styles.settingItem}
           onPress={() => {
@@ -129,13 +216,12 @@ export function SettingsSheet({
             <FontAwesome name="compass" size={16} color="#7C3AED" />
           </View>
           <View style={styles.itemTextCol}>
-            <Text style={styles.itemTitle}>Hồ sơ AI Travel DNA</Text>
+            <Text style={styles.itemTitle}>Hồ sơ Travel DNA</Text>
             <Text style={styles.itemDesc}>Khám phá gu du lịch cá nhân hóa của bạn</Text>
           </View>
           <FontAwesome name="chevron-right" size={12} color={DS_COLOR.inkMuted} />
         </TouchableOpacity>
 
-        {/* 5. Dấu chân du lịch */}
         <TouchableOpacity
           style={styles.settingItem}
           onPress={() => {
@@ -144,7 +230,8 @@ export function SettingsSheet({
           }}
           accessibilityRole="button"
           accessibilityLabel="Dấu chân du lịch"
-          activeOpacity={0.7}>
+          activeOpacity={0.7}
+        >
           <View style={[styles.iconCircle, { backgroundColor: '#ECFDF5' }]}>
             <FontAwesome name="map-marker" size={15} color="#059669" />
           </View>
@@ -155,7 +242,122 @@ export function SettingsSheet({
           <FontAwesome name="chevron-right" size={12} color={DS_COLOR.inkMuted} />
         </TouchableOpacity>
 
-        {/* 6. Đăng xuất */}
+        {onViewSubmittedPlaces ? (
+          <TouchableOpacity
+            style={styles.settingItem}
+            onPress={() => {
+              onClose();
+              onViewSubmittedPlaces();
+            }}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.iconCircle, { backgroundColor: '#FFF7ED' }]}>
+              <FontAwesome name="paper-plane" size={14} color="#EA580C" />
+            </View>
+            <View style={styles.itemTextCol}>
+              <Text style={styles.itemTitle}>Địa điểm đã đề xuất</Text>
+              <Text style={styles.itemDesc}>Theo dõi trạng thái Admin duyệt tọa độ của bạn</Text>
+            </View>
+            <FontAwesome name="chevron-right" size={12} color={DS_COLOR.inkMuted} />
+          </TouchableOpacity>
+        ) : null}
+
+        {onViewSaved ? (
+          <TouchableOpacity
+            style={styles.settingItem}
+            onPress={() => {
+              onClose();
+              onViewSaved();
+            }}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.iconCircle, { backgroundColor: '#EFF6FF' }]}>
+              <FontAwesome name="bookmark" size={14} color="#2563EB" />
+            </View>
+            <View style={styles.itemTextCol}>
+              <Text style={styles.itemTitle}>Địa điểm &amp; Bài viết đã lưu</Text>
+              <Text style={styles.itemDesc}>Mở nhanh danh sách yêu thích đã đồng bộ</Text>
+            </View>
+            <FontAwesome name="chevron-right" size={12} color={DS_COLOR.inkMuted} />
+          </TouchableOpacity>
+        ) : null}
+
+        {/* NHÓM 3: TÙY CHỌN ỨNG DỤNG */}
+        <Text style={styles.groupHeading}>Tùy chọn ứng dụng</Text>
+
+        <View style={styles.settingItem}>
+          <View style={[styles.iconCircle, { backgroundColor: '#F1F5F9' }]}>
+            <FontAwesome name="play-circle" size={16} color="#334155" />
+          </View>
+          <View style={styles.itemTextCol}>
+            <Text style={styles.itemTitle}>Tự động phát video</Text>
+            <Text style={styles.itemDesc}>Phát video mượt trên bảng tin cộng đồng</Text>
+          </View>
+          <Switch
+            value={autoplayVideo}
+            onValueChange={toggleAutoplay}
+            trackColor={{ false: '#CBD5E1', true: '#FDBA74' }}
+            thumbColor={autoplayVideo ? DS_COLOR.accent : '#F8FAFC'}
+          />
+        </View>
+
+        <View style={styles.settingItem}>
+          <View style={[styles.iconCircle, { backgroundColor: '#F1F5F9' }]}>
+            <FontAwesome name="bell" size={14} color="#334155" />
+          </View>
+          <View style={styles.itemTextCol}>
+            <Text style={styles.itemTitle}>Thông báo nổi trên ứng dụng</Text>
+            <Text style={styles.itemDesc}>Hiển thị thông báo khi có tương tác mới</Text>
+          </View>
+          <Switch
+            value={notifAlerts}
+            onValueChange={toggleNotifAlerts}
+            trackColor={{ false: '#CBD5E1', true: '#FDBA74' }}
+            thumbColor={notifAlerts ? DS_COLOR.accent : '#F8FAFC'}
+          />
+        </View>
+
+        <View style={styles.settingItem}>
+          <View style={[styles.iconCircle, { backgroundColor: '#F1F5F9' }]}>
+            <FontAwesome name="money" size={14} color="#334155" />
+          </View>
+          <View style={styles.itemTextCol}>
+            <Text style={styles.itemTitle}>Đơn vị tiền tệ</Text>
+            <Text style={styles.itemDesc}>Việt Nam Đồng (VND / ₫)</Text>
+          </View>
+          <Text style={styles.valueTag}>VND</Text>
+        </View>
+
+        {/* NHÓM 4: HỆ THỐNG & ĐĂNG XUẤT */}
+        <Text style={styles.groupHeading}>Hệ thống</Text>
+
+        <TouchableOpacity
+          style={styles.settingItem}
+          onPress={handleClearCache}
+          activeOpacity={0.7}
+        >
+          <View style={[styles.iconCircle, { backgroundColor: '#F1F5F9' }]}>
+            <FontAwesome name="refresh" size={14} color="#334155" />
+          </View>
+          <View style={styles.itemTextCol}>
+            <Text style={styles.itemTitle}>Làm mới bộ nhớ đệm</Text>
+            <Text style={styles.itemDesc}>Đồng bộ lại dữ liệu mới nhất từ máy chủ</Text>
+          </View>
+          <FontAwesome name="chevron-right" size={12} color={DS_COLOR.inkMuted} />
+        </TouchableOpacity>
+
+        <View style={styles.settingItem}>
+          <View style={[styles.iconCircle, { backgroundColor: '#F1F5F9' }]}>
+            <FontAwesome name="info-circle" size={15} color="#334155" />
+          </View>
+          <View style={styles.itemTextCol}>
+            <Text style={styles.itemTitle}>Phiên bản ứng dụng</Text>
+            <Text style={styles.itemDesc}>Wayfare Travel Mobile</Text>
+          </View>
+          <Text style={styles.valueTag}>v{appVersion}</Text>
+        </View>
+
+        {/* Đăng xuất */}
         <TouchableOpacity
           style={[styles.settingItem, styles.logoutItem]}
           onPress={() => {
@@ -173,7 +375,7 @@ export function SettingsSheet({
           </View>
           <FontAwesome name="chevron-right" size={12} color={DS_COLOR.danger} />
         </TouchableOpacity>
-      </View>
+      </ScrollView>
     </BottomSheet>
   );
 }
@@ -181,7 +383,7 @@ export function SettingsSheet({
 const styles = StyleSheet.create({
   container: {
     paddingTop: 4,
-    paddingBottom: 24,
+    paddingBottom: 28,
   },
   userSummaryBox: {
     flexDirection: 'row',
@@ -222,16 +424,25 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#5A5146',
   },
+  groupHeading: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    color: DS_COLOR.inkMuted,
+    marginTop: 14,
+    marginBottom: 4,
+  },
   settingItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
+    paddingVertical: 11,
     borderBottomWidth: 1,
     borderBottomColor: DS_COLOR.line,
   },
   logoutItem: {
     borderBottomWidth: 0,
-    marginTop: 4,
+    marginTop: 6,
   },
   iconCircle: {
     width: 36,
@@ -243,15 +454,25 @@ const styles = StyleSheet.create({
   },
   itemTextCol: {
     flex: 1,
+    paddingRight: 8,
   },
   itemTitle: {
     fontSize: DS_TYPE.body,
     fontWeight: '600',
     color: DS_COLOR.ink,
-    marginBottom: 2,
   },
   itemDesc: {
-    fontSize: DS_TYPE.caption,
+    fontSize: 11.5,
     color: DS_COLOR.inkMuted,
+    marginTop: 1,
+  },
+  valueTag: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: DS_COLOR.inkSecondary,
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
   },
 });

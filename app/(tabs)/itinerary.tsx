@@ -1,11 +1,12 @@
 import { shareInApp } from '@/src/services/inAppShare';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   FlatList,
   Image,
   Modal,
@@ -38,6 +39,7 @@ import {
 } from '@/src/services/api';
 import { aiService } from '@/src/services/aiService';
 import { authStorage } from '@/src/services/authStorage';
+import { chatSocket } from '@/src/services/chatSocket';
 import { computeItineraryStatus } from '@/src/utils/itinerary';
 import { tabBarVisibility } from '@/src/services/tabBarVisibility';
 
@@ -224,6 +226,37 @@ export default function ItineraryScreen() {
       setRefreshing(false);
     }
   }, []);
+
+  // Realtime WebSocket + AppState + đồng bộ nền cho Lịch trình
+  useFocusEffect(useCallback(() => {
+    let alive = true;
+    let unsubNotif: (() => void) | undefined;
+
+    void authStorage.getSession().then((session) => {
+      if (!alive || !session?.id || !session?.email) return;
+      chatSocket.connect();
+      unsubNotif = chatSocket.subscribeToNotifications(session.id, session.email, () => {
+        void fetchItineraries();
+      });
+    });
+
+    const appSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        void fetchItineraries();
+      }
+    });
+
+    const liveTimer = setInterval(() => {
+      void fetchItineraries();
+    }, 25000);
+
+    return () => {
+      alive = false;
+      unsubNotif?.();
+      appSub.remove();
+      clearInterval(liveTimer);
+    };
+  }, [fetchItineraries]));
 
   useEffect(() => {
     // Fetching on mount synchronizes this screen with the server source of truth.

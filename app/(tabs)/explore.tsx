@@ -4,6 +4,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   FlatList,
   Modal,
   Platform,
@@ -29,6 +30,7 @@ import { UserProfileModal } from '@/components/UserProfileModal';
 import { DS_COLOR, DS_RADIUS, DS_TYPE } from '@/constants/DesignSystem';
 import { authPrompt } from '@/src/services/authPrompt';
 import { authStorage } from '@/src/services/authStorage';
+import { chatSocket } from '@/src/services/chatSocket';
 import { itineraryApi, ItineraryItem, placeApi, PlaceItem } from '@/src/services/api';
 import { savedPlaces } from '@/src/services/savedPlaces';
 import { getItineraryDayCount } from '@/src/utils/itinerary';
@@ -264,6 +266,41 @@ export default function ExploreScreen() {
     refreshSavedPlaces();
     void fetchMyPlaces();
   }, [refreshSavedPlaces, fetchMyPlaces]));
+
+  // Realtime WebSocket + AppState + đồng bộ nền cho Khám phá & Đề xuất của tôi
+  useFocusEffect(useCallback(() => {
+    let alive = true;
+    let unsubNotif: (() => void) | undefined;
+
+    void authStorage.getSession().then((session) => {
+      if (!alive || !session?.id || !session?.email) return;
+      chatSocket.connect();
+      unsubNotif = chatSocket.subscribeToNotifications(session.id, session.email, () => {
+        void fetchPlaces();
+        void fetchMyPlaces();
+      });
+    });
+
+    const appSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        void fetchPlaces();
+        void fetchMyPlaces();
+        refreshSavedPlaces();
+      }
+    });
+
+    const liveTimer = setInterval(() => {
+      void fetchPlaces();
+      void fetchMyPlaces();
+    }, 25000);
+
+    return () => {
+      alive = false;
+      unsubNotif?.();
+      appSub.remove();
+      clearInterval(liveTimer);
+    };
+  }, [fetchPlaces, fetchMyPlaces, refreshSavedPlaces]));
 
   useEffect(() => authStorage.subscribe(() => {
     refreshSavedPlaces();

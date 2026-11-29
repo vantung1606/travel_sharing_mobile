@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   FlatList,
   Image,
   KeyboardAvoidingView,
@@ -297,7 +298,7 @@ export default function ProfileScreen() {
   useEffect(() => {
     if (!user?.token) return undefined;
     chatSocket.connect();
-    return chatSocket.subscribeToCommunity(event => {
+    const unsubCommunity = chatSocket.subscribeToCommunity(event => {
       const postId = Number(event?.postId);
       if (!postId) return;
       if (event.type === 'LIKE_CHANGED' && Number.isFinite(Number(event.likeCount))) {
@@ -306,7 +307,22 @@ export default function ProfileScreen() {
         patchProfilePost(postId, { commentCount: Number(event.commentCount) });
       }
     });
-  }, [user?.token, patchProfilePost]);
+    const unsubNotif = user?.id && user?.email
+      ? chatSocket.subscribeToNotifications(user.id, user.email, () => {
+          void refreshProfile();
+        })
+      : undefined;
+    const appSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        void refreshProfile();
+      }
+    });
+    return () => {
+      unsubCommunity();
+      unsubNotif?.();
+      appSub.remove();
+    };
+  }, [user?.token, user?.id, user?.email, patchProfilePost, refreshProfile]);
 
   const loadSavedPosts = useCallback(async () => {
     const requestVersion = ++savedPostsRequestVersion.current;

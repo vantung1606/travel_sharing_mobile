@@ -68,8 +68,10 @@ export default function ExploreScreen() {
   const [selectedBudget, setSelectedBudget] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'popular' | 'rating' | 'nearest'>('popular');
   const [userCoords, setUserCoords] = useState<{ latitude: number; longitude: number } | null>(null);
-  const [viewMode, setViewMode] = useState<'explore' | 'saved'>('explore');
+  const [viewMode, setViewMode] = useState<'explore' | 'saved' | 'submitted'>('explore');
   const [savedDetails, setSavedDetails] = useState<Record<string, PlaceItem>>({});
+  const [myPlaces, setMyPlaces] = useState<PlaceItem[]>([]);
+  const [loadingMyPlaces, setLoadingMyPlaces] = useState<boolean>(false);
   const [hasConnectionError, setHasConnectionError] = useState<boolean>(false);
 
   // Tỉnh/thành đã gặp, tích luỹ qua các lần tải để chip trong sheet không
@@ -228,15 +230,37 @@ export default function ExploreScreen() {
     void savedPlaces.getAll().catch(error => console.warn('Could not refresh saved places', error));
   }, []);
 
+  const fetchMyPlaces = useCallback(async () => {
+    const session = await authStorage.getSession();
+    if (!session) {
+      setMyPlaces([]);
+      return;
+    }
+    setLoadingMyPlaces(true);
+    try {
+      const list = await placeApi.getMyPlaces();
+      setMyPlaces(list || []);
+    } catch (err: any) {
+      console.warn('Load my places notice:', err?.message || err);
+    } finally {
+      setLoadingMyPlaces(false);
+    }
+  }, []);
+
   useFocusEffect(useCallback(() => {
     refreshSavedPlaces();
-  }, [refreshSavedPlaces]));
+    void fetchMyPlaces();
+  }, [refreshSavedPlaces, fetchMyPlaces]));
 
-  useEffect(() => authStorage.subscribe(() => refreshSavedPlaces()), [refreshSavedPlaces]);
+  useEffect(() => authStorage.subscribe(() => {
+    refreshSavedPlaces();
+    void fetchMyPlaces();
+  }), [refreshSavedPlaces, fetchMyPlaces]);
 
   const onRefresh = () => {
     setRefreshing(true);
     fetchPlaces();
+    void fetchMyPlaces();
   };
 
   const handleToggleSave = async (place: PlaceItem) => {
@@ -493,7 +517,62 @@ export default function ExploreScreen() {
     scrollRef.current?.scrollToOffset({ offset: 0, animated: true });
   };
 
+  const renderSubmittedCard = (place: PlaceItem) => {
+    const st = (place.status || 'PENDING_APPROVAL').toUpperCase();
+    const isApproved = st === 'ACTIVE';
+    const isRejected = st === 'REJECTED' || st === 'HIDDEN';
+    const statusLabel = isApproved
+      ? 'Đã duyệt công khai'
+      : isRejected
+      ? 'Từ chối / Đã ẩn'
+      : 'Đang chờ Admin duyệt';
+    const statusColor = isApproved ? '#059669' : isRejected ? '#DC2626' : '#D97706';
+    const statusBg = isApproved ? '#ECFDF5' : isRejected ? '#FEF2F2' : '#FFFBEB';
+    const statusBorder = isApproved ? '#A7F3D0' : isRejected ? '#FECACA' : '#FDE68A';
+
+    return (
+      <TouchableOpacity
+        activeOpacity={0.88}
+        onPress={() => handleOpenPlaceDetail(place)}
+        style={styles.submittedCard}>
+        <View style={styles.submittedTopRow}>
+          <View style={{ flex: 1, paddingRight: 8 }}>
+            <Text style={styles.submittedTitle} numberOfLines={2}>{place.name}</Text>
+            <Text style={styles.submittedMeta} numberOfLines={1}>
+              {[place.category || 'Tọa độ bản địa', place.city].filter(Boolean).join(' · ')}
+            </Text>
+          </View>
+          <View style={[styles.submittedBadge, { backgroundColor: statusBg, borderColor: statusBorder }]}>
+            <Text style={[styles.submittedBadgeText, { color: statusColor }]}>{statusLabel}</Text>
+          </View>
+        </View>
+
+        {place.address ? (
+          <View style={styles.submittedAddrRow}>
+            <FontAwesome name="map-marker" size={13} color={DS_COLOR.inkMuted} style={{ marginTop: 2 }} />
+            <Text style={styles.submittedAddr} numberOfLines={2}>{place.address}</Text>
+          </View>
+        ) : null}
+
+        {place.aiModerationNote ? (
+          <View style={styles.submittedNoteBox}>
+            <Text style={styles.submittedNoteLabel}>Ghi chú thẩm định:</Text>
+            <Text style={styles.submittedNoteText}>{place.aiModerationNote}</Text>
+          </View>
+        ) : null}
+
+        <View style={styles.submittedFooter}>
+          <Text style={styles.submittedActionHint}>Chạm để xem chi tiết địa điểm</Text>
+          <FontAwesome name="angle-right" size={16} color={DS_COLOR.inkMuted} />
+        </View>
+      </TouchableOpacity>
+    );
+  };
+
   const renderRow = ({ item }: { item: ExploreRow }) => {
+    if (viewMode === 'submitted') {
+      return renderSubmittedCard(item.place);
+    }
     if (item.kind === 'hero') {
       return <FeaturedPlaceCard place={item.place} onPress={() => handleOpenPlaceDetail(item.place)} />;
     }
@@ -508,6 +587,25 @@ export default function ExploreScreen() {
   };
 
   const emptyState = () => {
+    if (viewMode === 'submitted') {
+      if (loadingMyPlaces) {
+        return (
+          <BrandedLoading
+            title="Đang tải đề xuất của bạn"
+            subtitle="Đang đồng bộ trạng thái duyệt từ hệ thống Wayfare."
+          />
+        );
+      }
+      return (
+        <View style={styles.centerBox}>
+          <FontAwesome name="map-pin" size={38} color={DS_COLOR.accent} />
+          <Text style={styles.emptyTitle}>Bạn chưa đề xuất địa điểm nào</Text>
+          <Text style={styles.emptySub}>
+            Nhấn nút + bên dưới để đóng góp quán đẹp, danh thắng hoặc điểm check-in mới — bạn sẽ theo dõi được trạng thái Admin duyệt ngay tại đây.
+          </Text>
+        </View>
+      );
+    }
     if (viewMode === 'saved') {
       return (
         <View style={styles.centerBox}>
@@ -557,11 +655,16 @@ export default function ExploreScreen() {
     );
   };
 
+  const submittedRows: ExploreRow[] = useMemo(
+    () => myPlaces.map((place) => ({ kind: 'place' as const, place, key: `sub-${place.id}` })),
+    [myPlaces]
+  );
+
   return (
     <View style={styles.container}>
       <FlatList
         ref={scrollRef}
-        data={viewMode === 'saved' ? savedRows : exploreRows}
+        data={viewMode === 'saved' ? savedRows : viewMode === 'submitted' ? submittedRows : exploreRows}
         keyExtractor={(item) => item.key}
         renderItem={renderRow}
         contentContainerStyle={styles.list}
@@ -569,7 +672,7 @@ export default function ExploreScreen() {
         onScroll={tabBarVisibility.onScroll}
         scrollEventThrottle={16}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[DS_COLOR.accent]} />}
-        onEndReached={viewMode === 'saved' ? undefined : loadMorePlaces}
+        onEndReached={viewMode === 'explore' ? loadMorePlaces : undefined}
         onEndReachedThreshold={0.4}
         ListHeaderComponent={
           <View style={[styles.feedHeader, isSmallScreen && { paddingHorizontal: 12 }]}>
@@ -577,9 +680,22 @@ export default function ExploreScreen() {
               items={[
                 { key: 'explore', label: 'Khám phá' },
                 { key: 'saved', label: savedIds.length > 0 ? `Muốn đi (${savedIds.length})` : 'Muốn đi' },
+                { key: 'submitted', label: myPlaces.length > 0 ? `Đề xuất (${myPlaces.length})` : 'Đề xuất' },
               ]}
               value={viewMode}
               onChange={(key) => {
+                if (key === 'submitted') {
+                  void authStorage.getSession().then((session) => {
+                    if (!session) {
+                      authPrompt.open();
+                      return;
+                    }
+                    setViewMode('submitted');
+                    void fetchMyPlaces();
+                    scrollRef.current?.scrollToOffset({ offset: 0, animated: false });
+                  });
+                  return;
+                }
                 setViewMode(key);
                 scrollRef.current?.scrollToOffset({ offset: 0, animated: false });
               }}
@@ -651,7 +767,7 @@ export default function ExploreScreen() {
       />
 
       {/* Nút đề xuất địa điểm: hành động tạo mới duy nhất của trang */}
-      {viewMode === 'explore' ? (
+      {viewMode === 'explore' || viewMode === 'submitted' ? (
         <FAB onPress={() => setIsAddPlaceOpen(true)} accessibilityLabel="Đề xuất địa điểm mới" />
       ) : null}
 
@@ -944,10 +1060,13 @@ export default function ExploreScreen() {
         visible={isAddPlaceOpen}
         onClose={() => setIsAddPlaceOpen(false)}
         onPlaceCreated={(newPlace) => {
+          setMyPlaces((prev) => [newPlace, ...prev.filter((p) => p.id !== newPlace.id)]);
           if (newPlace.status === 'ACTIVE') {
             setPlaces((prev) => [newPlace, ...prev]);
             setSelectedPlace(newPlace);
             setDetailModalVisible(true);
+          } else {
+            setViewMode('submitted');
           }
         }}
       />
@@ -1410,5 +1529,85 @@ const styles = StyleSheet.create({
     fontSize: DS_TYPE.meta,
     fontWeight: '600',
     color: '#FFFFFF',
+  },
+  submittedCard: {
+    marginHorizontal: 16,
+    marginBottom: 12,
+    padding: 14,
+    borderRadius: DS_RADIUS.lg,
+    backgroundColor: DS_COLOR.surface,
+    borderWidth: 1,
+    borderColor: DS_COLOR.line,
+  },
+  submittedTopRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 8,
+  },
+  submittedTitle: {
+    fontSize: DS_TYPE.body,
+    fontWeight: '700',
+    color: DS_COLOR.ink,
+    marginBottom: 2,
+  },
+  submittedMeta: {
+    fontSize: DS_TYPE.meta,
+    color: DS_COLOR.inkSecondary,
+  },
+  submittedBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  submittedBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  submittedAddrRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+    marginBottom: 8,
+  },
+  submittedAddr: {
+    flex: 1,
+    fontSize: DS_TYPE.meta,
+    color: DS_COLOR.inkSecondary,
+    lineHeight: 18,
+  },
+  submittedNoteBox: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: DS_RADIUS.md,
+    borderWidth: 1,
+    borderColor: DS_COLOR.line,
+    padding: 10,
+    marginBottom: 8,
+  },
+  submittedNoteLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: DS_COLOR.inkSecondary,
+    marginBottom: 2,
+  },
+  submittedNoteText: {
+    fontSize: 12,
+    color: DS_COLOR.ink,
+    lineHeight: 17,
+  },
+  submittedFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: DS_COLOR.line,
+  },
+  submittedActionHint: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: DS_COLOR.accent,
   },
 });

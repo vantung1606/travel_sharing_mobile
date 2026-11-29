@@ -64,6 +64,20 @@ export function CreatePostModal({ visible, editingPost, initialPlaceId, onClose,
   const [uploading, setUploading] = useState(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [aiCheckStep, setAiCheckStep] = useState(0);
+
+  useEffect(() => {
+    if (!submitting) {
+      setAiCheckStep(0);
+      return;
+    }
+    const t1 = setTimeout(() => setAiCheckStep(1), 700);
+    const t2 = setTimeout(() => setAiCheckStep(2), 1600);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [submitting]);
   const [selection, setSelection] = useState<{ start: number; end: number }>({ start: 0, end: 0 });
 
   useEffect(() => {
@@ -672,6 +686,48 @@ export function CreatePostModal({ visible, editingPost, initialPlaceId, onClose,
           }}
         />
 
+        {/* Popup hiển thị AI đang xem xét & kiểm duyệt bài viết */}
+        {submitting && (
+          <View style={styles.aiReviewOverlay}>
+            <View style={styles.aiReviewCard}>
+              <View style={styles.aiReviewIconWrap}>
+                <ActivityIndicator size="large" color={WF_PAPER.clay} />
+              </View>
+              <Text style={styles.aiReviewTitle}>AI đang xem xét bài viết</Text>
+              <Text style={styles.aiReviewSub}>
+                Hệ thống kiểm duyệt tự động đang đánh giá nội dung trước khi hiển thị lên cộng đồng.
+              </Text>
+              <View style={styles.aiStepList}>
+                {[
+                  'Kiểm tra an toàn & tiêu chuẩn cộng đồng',
+                  'Đánh giá ngữ cảnh du lịch & chuyên mục',
+                  'Hoàn tất phê duyệt tự động',
+                ].map((label, idx) => {
+                  const done = aiCheckStep > idx;
+                  const active = aiCheckStep === idx;
+                  return (
+                    <View key={label} style={styles.aiStepRow}>
+                      <FontAwesome
+                        name={done ? 'check-circle' : active ? 'dot-circle-o' : 'circle-o'}
+                        size={14}
+                        color={done ? '#059669' : active ? WF_PAPER.clay : '#94A3B8'}
+                      />
+                      <Text
+                        style={[
+                          styles.aiStepText,
+                          done && { color: '#059669', fontWeight: '700' },
+                          active && { color: WF_PAPER.inkPrimary, fontWeight: '700' },
+                        ]}>
+                        {label}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
+          </View>
+        )}
+
         {/* Thông báo trong chính modal soạn bài */}
         <ToastHost enabled={visible} />
       </View>
@@ -1055,5 +1111,67 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: WF_PAPER.clay,
+  },
+  aiReviewOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(15, 23, 42, 0.56)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 24,
+    zIndex: 50,
+  },
+  aiReviewCard: {
+    width: '100%',
+    maxWidth: 340,
+    backgroundColor: WF_PAPER.card,
+    borderRadius: 12,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: WF_PAPER.cardBorder,
+    alignItems: 'center',
+  },
+  aiReviewIconWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#FFF5F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  aiReviewTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: WF_PAPER.inkPrimary,
+    marginBottom: 6,
+    textAlign: 'center',
+  },
+  aiReviewSub: {
+    fontSize: 12.5,
+    color: WF_PAPER.inkSecondary,
+    textAlign: 'center',
+    lineHeight: 18,
+    marginBottom: 14,
+  },
+  aiStepList: {
+    width: '100%',
+    gap: 8,
+    backgroundColor: WF_PAPER.pillBg,
+    borderRadius: 8,
+    padding: 12,
+  },
+  aiStepRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  aiStepText: {
+    flex: 1,
+    fontSize: 12,
+    color: WF_PAPER.inkMuted,
   },
 });

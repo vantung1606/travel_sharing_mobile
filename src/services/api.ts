@@ -418,6 +418,11 @@ export const placeApi = {
     const res = await apiClient.post<ApiResponse<PlaceItem>>('/places', payload);
     return mapPlace(res.data.data);
   },
+
+  async getMyPlaces(): Promise<PlaceItem[]> {
+    const res = await apiClient.get<ApiResponse<PlaceItem[]>>('/places/my-places');
+    return Array.isArray(res.data.data) ? res.data.data.map(mapPlace) : [];
+  },
 };
 
 export interface CreatePlacePayload {

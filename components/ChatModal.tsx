@@ -520,6 +520,7 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
   const [newMessageCount, setNewMessageCount] = useState(0);
 
   const listRef = useRef<FlatList<ChatListItem>>(null);
+  const typewriterMessageIdsRef = useRef(new Set<string>());
   const nearBottomRef = useRef(true);
   const sendingRef = useRef(false);
   const currentUserIdRef = useRef<number | null>(null);
@@ -776,6 +777,7 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
       activeRoomIdRef.current = String(room.id);
       chatUiState.activeRoomId = String(room.id);
       stopRoomRealtime();
+      typewriterMessageIdsRef.current.clear();
 
       setActiveRoom(room);
       setMessages([]);
@@ -829,6 +831,14 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
 
         const normalized = normalizeIncomingMessage(incoming, currentUserIdRef.current, currentUserEmailRef.current);
         if (normalized.id == null) return;
+
+        if (
+          !normalized.isMe &&
+          (room.type === 'AI' || normalized.messageType === 'AI_RICH' || String(normalized.senderEmail || '').toLowerCase() === 'assistant@wayfare.com')
+        ) {
+          typewriterMessageIdsRef.current.add(String(normalized.id));
+          if (room.type === 'AI') setIsAiTyping(false);
+        }
 
         setMessages((prev) => mergeIncomingMessage(prev, normalized));
         updateRoomFromMessage(room.id, normalized);
@@ -1140,10 +1150,12 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
   const appendLocalAssistantMessage = useCallback(
     (room: ChatRoom, content: string) => {
       if (activeRoomIdRef.current !== String(room.id)) return;
+      const messageId = `local-ai-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      typewriterMessageIdsRef.current.add(messageId);
       setMessages((prev) => [
         ...prev,
         {
-          id: `local-ai-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          id: messageId,
           roomId: room.id,
           senderName: 'Trợ lý du lịch',
           senderAvatar: room.avatarUrl || AI_FALLBACK_AVATAR,
@@ -1275,6 +1287,14 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
                   (m) => !m.isMe && (m.messageType === 'AI_RICH' || (sentId && Number(m.id) > Number(sentId)))
                 );
                 if (hasNewAiReply) {
+                  normalized.forEach((message) => {
+                    const isNewAiReply =
+                      !message.isMe &&
+                      message.id != null &&
+                      (message.messageType === 'AI_RICH' || room.type === 'AI') &&
+                      (sentId == null || Number(message.id) > Number(sentId));
+                    if (isNewAiReply) typewriterMessageIdsRef.current.add(String(message.id));
+                  });
                   setMessages(normalized);
                   setIsAiTyping(false);
                 }
@@ -1659,6 +1679,8 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
       return (
         <AiRichMessageBubble
           message={message}
+          animateReply={typewriterMessageIdsRef.current.has(String(message.id))}
+          onReplyAnimationComplete={() => typewriterMessageIdsRef.current.delete(String(message.id))}
           onQuickReply={(text) => sendMessageInternal(text, 'TEXT')}
           onOpenItinerary={async (itineraryId) => {
             try {

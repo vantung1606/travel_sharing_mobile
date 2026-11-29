@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   StyleSheet,
@@ -22,6 +22,8 @@ export interface AiAction {
 
 interface AiRichMessageBubbleProps {
   message: ChatMessage;
+  animateReply?: boolean;
+  onReplyAnimationComplete?: () => void;
   onQuickReply?: (text: string) => void;
   onOpenItinerary?: (itineraryId: number) => void;
   onOpenPlace?: (placeId: number) => void;
@@ -98,9 +100,51 @@ function extractSafeReplyText(raw: string): string {
   return safeText.replace(/\s*\((?:placeId|itineraryId|detailId|postId)\s*:\s*\d+\)/gi, '');
 }
 
-function FormattedReplyText({ text }: { text: string }) {
+function FormattedReplyText({
+  text,
+  animate = false,
+  animationKey,
+  onComplete,
+}: {
+  text: string;
+  animate?: boolean;
+  animationKey?: string | number;
+  onComplete?: () => void;
+}) {
   const cleaned = extractSafeReplyText(text);
-  const lines = cleaned.split('\n');
+  const characters = useMemo(() => Array.from(cleaned), [cleaned]);
+  const [visibleLength, setVisibleLength] = useState(() => animate ? 0 : characters.length);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+
+  useEffect(() => {
+    if (!animate) {
+      setVisibleLength(characters.length);
+      return undefined;
+    }
+
+    let currentLength = 0;
+    setVisibleLength(0);
+    if (characters.length === 0) {
+      onCompleteRef.current?.();
+      return undefined;
+    }
+
+    const step = Math.max(2, Math.ceil(characters.length / 120));
+    const timer = setInterval(() => {
+      currentLength = Math.min(characters.length, currentLength + step);
+      setVisibleLength(currentLength);
+      if (currentLength >= characters.length) {
+        clearInterval(timer);
+        onCompleteRef.current?.();
+      }
+    }, 18);
+
+    return () => clearInterval(timer);
+  }, [animate, animationKey, characters]);
+
+  const lines = characters.slice(0, visibleLength).join('').split('\n');
+  const isTyping = animate && visibleLength < characters.length;
 
   return (
     <View style={{ gap: 4 }}>
@@ -126,6 +170,11 @@ function FormattedReplyText({ text }: { text: string }) {
               }
               return <React.Fragment key={j}>{part.replace(/\*\*/g, '')}</React.Fragment>;
             })}
+            {isTyping && i === lines.length - 1 ? (
+              <Text style={{ color: '#C2592B' }} accessibilityElementsHidden>
+                ▍
+              </Text>
+            ) : null}
           </Text>
         );
       })}
@@ -164,6 +213,8 @@ function getActionStyle(type: string) {
 
 export function AiRichMessageBubble({
   message,
+  animateReply = false,
+  onReplyAnimationComplete,
   onQuickReply,
   onOpenItinerary,
   onOpenPlace,
@@ -408,7 +459,14 @@ export function AiRichMessageBubble({
   return (
     <View style={styles.root}>
       {/* 1. Văn bản trả lời */}
-      {replyText ? <FormattedReplyText text={replyText} /> : null}
+      {replyText ? (
+        <FormattedReplyText
+          text={replyText}
+          animate={animateReply}
+          animationKey={message.id}
+          onComplete={onReplyAnimationComplete}
+        />
+      ) : null}
 
       {/* 2. Card đề xuất lịch trình (CREATE_ITINERARY) */}
       {createItineraryActions.map(({ act, idx }) => {

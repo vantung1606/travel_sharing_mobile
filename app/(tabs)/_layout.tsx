@@ -11,6 +11,7 @@ import { showToast } from '@/components/Toast';
 import { WelcomeAuthModal } from '@/components/WelcomeAuthModal';
 import { authStorage, UserSession } from '@/src/services/authStorage';
 import { authPrompt, type AuthEntryMode } from '@/src/services/authPrompt';
+import { appPreferences } from '@/src/services/appPreferences';
 import { notificationApi, chatApi, mapChatRoom } from '@/src/services/api';
 import { chatSocket, chatUiState } from '@/src/services/chatSocket';
 import { tabBarVisibility } from '@/src/services/tabBarVisibility';
@@ -196,7 +197,7 @@ export default function TabLayout() {
     try {
       const count = await notificationApi.getUnreadCount();
       setUnreadNotifCount(count);
-      if (count > prevNotifCountRef.current && prevNotifCountRef.current > 0) {
+      if (count > prevNotifCountRef.current && prevNotifCountRef.current > 0 && appPreferences.get().notifAlerts) {
         showToast({
           kind: 'info',
           title: 'Thông báo mới',
@@ -332,7 +333,7 @@ export default function TabLayout() {
       try {
         const room = mapChatRoom(rawRoom);
         // Chỉ hiện toast khi người dùng đang ở bên ngoài màn hình chat và có tin nhắn mới
-        if (room && (room.unreadCount || 0) > 0 && room.lastMessage) {
+        if (room && (room.unreadCount || 0) > 0 && room.lastMessage && appPreferences.get().chatAlerts) {
           showToast({
             kind: 'info',
             title: room.name || 'Tin nhắn mới',
@@ -374,7 +375,8 @@ export default function TabLayout() {
           notification.actorEmail.toLowerCase() === userEmail.toLowerCase());
       if (isSelf) return;
 
-      // Hiển thị Toast thông báo nổi thời gian thực
+      // Hiển thị Toast thông báo nổi thời gian thực (nếu người dùng đang bật)
+      if (!appPreferences.get().notifAlerts) return;
       showToast({
         kind: 'info',
         title: notification.title || 'Thông báo mới',

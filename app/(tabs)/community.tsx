@@ -46,6 +46,7 @@ import { WF_PAPER } from '@/constants/Colors';
 import { DS_COLOR, DS_RADIUS, DS_TYPE } from '@/constants/DesignSystem';
 import { itineraryApi, ItineraryItem, placeApi, PlaceItem, postApi, PostItem, userApi } from '@/src/services/api';
 import { authStorage, UserSession } from '@/src/services/authStorage';
+import { appPreferences } from '@/src/services/appPreferences';
 import { authPrompt } from '@/src/services/authPrompt';
 import { chatSocket } from '@/src/services/chatSocket';
 import { tabBarVisibility } from '@/src/services/tabBarVisibility';
@@ -776,6 +777,11 @@ export default function CommunityScreen() {
 
   // ── Theo dõi bài viết đang nằm trong màn hình để tự phát video ──
   const [activeVisiblePostId, setActiveVisiblePostId] = useState<number | null>(null);
+  const [autoplayVideo, setAutoplayVideo] = useState<boolean>(() => appPreferences.get().autoplayVideo);
+
+  useEffect(() => {
+    return appPreferences.subscribe((p) => setAutoplayVideo(p.autoplayVideo));
+  }, []);
 
   const viewabilityConfig = useRef({
     itemVisiblePercentThreshold: 45,
@@ -823,7 +829,7 @@ export default function CommunityScreen() {
     return (
       <PostCard
         post={postWithCount}
-        isVideoPlaying={!isAnyModalOpen && activeVisiblePostId === Number(item.id)}
+        isVideoPlaying={autoplayVideo && !isAnyModalOpen && activeVisiblePostId === Number(item.id)}
         liked={liked}
         likeCount={likes}
         bookmarked={!!bookmarkedPosts[item.id]}

@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import Constants from 'expo-constants';
 import React, { useEffect, useState } from 'react';
@@ -8,10 +7,8 @@ import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Text } from '@/components/Themed';
 import { showToast } from '@/components/Toast';
 import { DS_COLOR, DS_RADIUS, DS_TYPE } from '@/constants/DesignSystem';
+import { appPreferences, AppPreferences } from '@/src/services/appPreferences';
 import { TierItem } from '@/src/utils/tierSystem';
-
-const PREF_AUTOPLAY_VIDEO = 'wayfare_pref_autoplay_video';
-const PREF_NOTIF_PUSH = 'wayfare_pref_notif_alerts';
 
 export interface SettingsSheetProps {
   visible: boolean;
@@ -48,59 +45,46 @@ export function SettingsSheet({
   onRefreshAccount,
   onLogout,
 }: SettingsSheetProps) {
-  const [autoplayVideo, setAutoplayVideo] = useState(true);
-  const [notifAlerts, setNotifAlerts] = useState(true);
+  const [prefs, setPrefs] = useState<AppPreferences>(() => appPreferences.get());
 
   const appVersion = Constants.expoConfig?.version || '1.0.3';
 
   useEffect(() => {
     if (!visible) return;
-    let alive = true;
-    Promise.all([
-      AsyncStorage.getItem(PREF_AUTOPLAY_VIDEO),
-      AsyncStorage.getItem(PREF_NOTIF_PUSH),
-    ])
-      .then(([autoplay, notif]) => {
-        if (!alive) return;
-        if (autoplay !== null) setAutoplayVideo(autoplay === 'true');
-        if (notif !== null) setNotifAlerts(notif === 'true');
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
+    return appPreferences.subscribe(setPrefs);
   }, [visible]);
 
   const toggleAutoplay = async (next: boolean) => {
-    setAutoplayVideo(next);
-    try {
-      await AsyncStorage.setItem(PREF_AUTOPLAY_VIDEO, String(next));
-      showToast({
-        kind: 'info',
-        title: next ? 'Đã bật tự phát video' : 'Đã tắt tự phát video',
-        message: next
-          ? 'Video trên bảng tin sẽ tự phát khi cuộn tới.'
-          : 'Tiết kiệm dữ liệu di động khi lướt bảng tin.',
-      });
-    } catch {
-      // ignore storage error
-    }
+    await appPreferences.set('autoplayVideo', next);
+    showToast({
+      kind: 'info',
+      title: next ? 'Đã bật tự phát video' : 'Đã tắt tự phát video',
+      message: next
+        ? 'Video trên bảng tin sẽ tự phát khi cuộn tới.'
+        : 'Tiết kiệm dữ liệu di động khi lướt bảng tin.',
+    });
   };
 
   const toggleNotifAlerts = async (next: boolean) => {
-    setNotifAlerts(next);
-    try {
-      await AsyncStorage.setItem(PREF_NOTIF_PUSH, String(next));
-      showToast({
-        kind: 'info',
-        title: next ? 'Đã bật thông báo tương tác' : 'Đã tạm tắt thông báo nổi',
-        message: next
-          ? 'Bạn sẽ nhận thông báo khi có bình luận, thích hoặc duyệt địa điểm.'
-          : 'Bạn vẫn xem được thông báo trong biểu tượng chuông.',
-      });
-    } catch {
-      // ignore storage error
-    }
+    await appPreferences.set('notifAlerts', next);
+    showToast({
+      kind: 'info',
+      title: next ? 'Đã bật thông báo tương tác' : 'Đã tắt thông báo nổi tương tác',
+      message: next
+        ? 'Bạn sẽ nhận thông báo khi có bình luận, thích hoặc duyệt địa điểm.'
+        : 'Biểu tượng chuông vẫn cập nhật số lượng thông báo chưa đọc.',
+    });
+  };
+
+  const toggleChatAlerts = async (next: boolean) => {
+    await appPreferences.set('chatAlerts', next);
+    showToast({
+      kind: 'info',
+      title: next ? 'Đã bật thông báo tin nhắn' : 'Đã tắt thông báo nổi tin nhắn',
+      message: next
+        ? 'Bạn sẽ nhận thông báo khi có tin nhắn mới ngoài màn hình chat.'
+        : 'Tin nhắn mới vẫn hiển thị chấm báo ở biểu tượng trò chuyện.',
+    });
   };
 
   const handleClearCache = () => {
@@ -294,10 +278,10 @@ export function SettingsSheet({
             <Text style={styles.itemDesc}>Phát video mượt trên bảng tin cộng đồng</Text>
           </View>
           <Switch
-            value={autoplayVideo}
+            value={prefs.autoplayVideo}
             onValueChange={toggleAutoplay}
             trackColor={{ false: '#CBD5E1', true: '#FDBA74' }}
-            thumbColor={autoplayVideo ? DS_COLOR.accent : '#F8FAFC'}
+            thumbColor={prefs.autoplayVideo ? DS_COLOR.accent : '#F8FAFC'}
           />
         </View>
 
@@ -306,14 +290,30 @@ export function SettingsSheet({
             <FontAwesome name="bell" size={14} color="#334155" />
           </View>
           <View style={styles.itemTextCol}>
-            <Text style={styles.itemTitle}>Thông báo nổi trên ứng dụng</Text>
-            <Text style={styles.itemDesc}>Hiển thị thông báo khi có tương tác mới</Text>
+            <Text style={styles.itemTitle}>Thông báo tương tác &amp; duyệt bài</Text>
+            <Text style={styles.itemDesc}>Hiển thị thông báo nổi khi có tương tác mới</Text>
           </View>
           <Switch
-            value={notifAlerts}
+            value={prefs.notifAlerts}
             onValueChange={toggleNotifAlerts}
             trackColor={{ false: '#CBD5E1', true: '#FDBA74' }}
-            thumbColor={notifAlerts ? DS_COLOR.accent : '#F8FAFC'}
+            thumbColor={prefs.notifAlerts ? DS_COLOR.accent : '#F8FAFC'}
+          />
+        </View>
+
+        <View style={styles.settingItem}>
+          <View style={[styles.iconCircle, { backgroundColor: '#F1F5F9' }]}>
+            <FontAwesome name="comment" size={14} color="#334155" />
+          </View>
+          <View style={styles.itemTextCol}>
+            <Text style={styles.itemTitle}>Thông báo tin nhắn mới</Text>
+            <Text style={styles.itemDesc}>Báo tin nhắn đến khi đang ở trang khác</Text>
+          </View>
+          <Switch
+            value={prefs.chatAlerts}
+            onValueChange={toggleChatAlerts}
+            trackColor={{ false: '#CBD5E1', true: '#FDBA74' }}
+            thumbColor={prefs.chatAlerts ? DS_COLOR.accent : '#F8FAFC'}
           />
         </View>
 

@@ -1084,8 +1084,10 @@ export default function CommunityScreen() {
             } else {
               showToast({
                 kind: 'success',
-                title: 'Đã đăng bài viết 🎉',
-                message: 'Bài viết của bạn đã xuất hiện trên bảng tin cộng đồng.',
+                title: 'AI đã duyệt & đăng bài 🎉',
+                message: post?.aiSafetyScore
+                  ? `Bài viết đạt ${post.aiSafetyScore}/100 điểm an toàn và đã xuất hiện trên bảng tin.`
+                  : 'Bài viết của bạn đã xuất hiện trên bảng tin cộng đồng.',
               });
             }
             loadInitial();

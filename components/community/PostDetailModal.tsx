@@ -60,6 +60,7 @@ interface PostDetailModalProps {
   onPressPlace?: (placeId: number) => void;
   onPressAuthor?: (userId: number) => void;
   onSubmitReport?: (post: PostItem, reason: string, details: string) => Promise<void>;
+  onLikeCountChange?: (postId: number, count: number) => void;
   onCommentCountChange?: (postId: number, count: number) => void;
 }
 
@@ -85,6 +86,7 @@ export function PostDetailModal({
   onPressPlace,
   onPressAuthor,
   onSubmitReport,
+  onLikeCountChange,
   onCommentCountChange,
 }: PostDetailModalProps) {
   const insets = useSafeAreaInsets();
@@ -98,7 +100,16 @@ export function PostDetailModal({
   const [menuVisible, setMenuVisible] = useState(false);
   const [reportVisible, setReportVisible] = useState(false);
   const [reportSubmitting, setReportSubmitting] = useState(false);
+  const activePostId = useRef<number | null>(null);
+  const commentsRequestVersion = useRef(0);
+  const commentCountRef = useRef(0);
+  const seenCommentEvents = useRef(new Set<number>());
+  const seenDeleteEvents = useRef(new Set<number>());
+  const onLikeCountChangeRef = useRef(onLikeCountChange);
   const onCountChangeRef = useRef(onCommentCountChange);
+  useEffect(() => {
+    onLikeCountChangeRef.current = onLikeCountChange;
+  }, [onLikeCountChange]);
   useEffect(() => {
     onCountChangeRef.current = onCommentCountChange;
   }, [onCommentCountChange]);
@@ -109,33 +120,72 @@ export function PostDetailModal({
   const isPrivate = (post?.visibility || 'PUBLIC').toUpperCase() === 'PRIVATE';
   const isFriends = (post?.visibility || 'PUBLIC').toUpperCase() === 'FRIENDS';
 
+  const updateCommentCount = useCallback((postId: number, count: number) => {
+    if (activePostId.current !== postId) return;
+    const safeCount = Math.max(0, count);
+    commentCountRef.current = safeCount;
+    setCommentCount(safeCount);
+    onCountChangeRef.current?.(postId, safeCount);
+  }, []);
+
   const loadComments = useCallback(async (postId: number, showSpinner: boolean = true) => {
+    const requestVersion = ++commentsRequestVersion.current;
     if (showSpinner) setLoadingComments(true);
     try {
       const list = await postApi.getComments(postId);
-      const normalized = list || [];
+      if (activePostId.current !== postId || commentsRequestVersion.current !== requestVersion) return;
+      const seenIds = new Set<number>();
+      const normalized = (list || []).filter((comment) => {
+        const id = Number(comment.id);
+        if (!id || seenIds.has(id)) return false;
+        seenIds.add(id);
+        return true;
+      }).map((comment) => ({
+        ...comment,
+        replies: (comment.replies || []).filter((reply) => {
+          const id = Number(reply.id);
+          if (!id || seenIds.has(id)) return false;
+          seenIds.add(id);
+          return true;
+        }),
+      }));
       setComments(normalized);
       const total = normalized.reduce((acc, c) => acc + 1 + (c.replies?.length || 0), 0);
-      setCommentCount(total);
-      onCountChangeRef.current?.(postId, total);
+      updateCommentCount(postId, total);
     } catch (err: any) {
       console.warn('Lỗi tải bình luận:', err?.message || err);
-      if (showSpinner) setComments([]);
+      if (showSpinner && activePostId.current === postId && commentsRequestVersion.current === requestVersion) setComments([]);
     } finally {
-      if (showSpinner) setLoadingComments(false);
+      if (showSpinner && activePostId.current === postId && commentsRequestVersion.current === requestVersion) setLoadingComments(false);
     }
-  }, []);
+  }, [updateCommentCount]);
 
   useEffect(() => {
-    if (!visible || !post) return;
+    if (!visible || !post) {
+      activePostId.current = null;
+      commentsRequestVersion.current += 1;
+      return;
+    }
+    const targetPostId = Number(post.id);
+    activePostId.current = targetPostId;
+    seenCommentEvents.current.clear();
+    seenDeleteEvents.current.clear();
     setInput('');
     setReplyTarget(null);
     setLightboxIndex(null);
     setMenuVisible(false);
     setReportVisible(false);
-    setCommentCount(getPostCommentCount(post));
-    loadComments(post.id);
-    authStorage.getSession().then(setSession);
+    const initialCount = getPostCommentCount(post);
+    commentCountRef.current = initialCount;
+    setCommentCount(initialCount);
+    loadComments(targetPostId);
+    authStorage.getSession().then((currentSession) => {
+      if (activePostId.current === targetPostId) setSession(currentSession);
+    });
+    return () => {
+      if (activePostId.current === targetPostId) activePostId.current = null;
+      commentsRequestVersion.current += 1;
+    };
   }, [visible, post?.id, loadComments]);
 
   // Đăng ký nhận sự kiện bình luận & like thời gian thực khi modal bài viết đang mở
@@ -146,13 +196,22 @@ export function PostDetailModal({
     const unsub = chatSocket.subscribeToCommunity((event) => {
       if (!event || Number(event.postId) !== targetPostId) return;
 
+      if (event.type === 'LIKE_CHANGED' && Number.isFinite(Number(event.likeCount))) {
+        onLikeCountChangeRef.current?.(targetPostId, Number(event.likeCount));
+      }
       if (event.type === 'COMMENT_ADDED' || event.type === 'COMMENT_DELETED') {
+        const eventCommentId = Number(event.commentId);
+        if (event.type === 'COMMENT_ADDED' && eventCommentId) seenCommentEvents.current.add(eventCommentId);
+        if (event.type === 'COMMENT_DELETED' && eventCommentId) seenDeleteEvents.current.add(eventCommentId);
+        if (Number.isFinite(Number(event.commentCount))) {
+          updateCommentCount(targetPostId, Number(event.commentCount));
+        }
         loadComments(targetPostId, false);
       }
     });
 
     return () => unsub();
-  }, [visible, post?.id, loadComments]);
+  }, [visible, post?.id, loadComments, updateCommentCount]);
 
   if (!visible || !post) return null;
 
@@ -211,15 +270,19 @@ export function PostDetailModal({
       if (replyTarget) {
         setComments((prev) =>
           prev.map((c) =>
-            c.id === replyTarget.id ? { ...c, replies: [...(c.replies || []), enriched] } : c
+            c.id === replyTarget.id
+              ? { ...c, replies: (c.replies || []).some((reply) => reply.id === enriched.id)
+                ? c.replies
+                : [...(c.replies || []), enriched] }
+              : c
           )
         );
       } else {
-        setComments((prev) => [...prev, enriched]);
+        setComments((prev) => prev.some((comment) => comment.id === enriched.id) ? prev : [...prev, enriched]);
       }
-      const nextCount = commentCount + 1;
-      setCommentCount(nextCount);
-      onCommentCountChange?.(post.id, nextCount);
+      if (!seenCommentEvents.current.has(Number(enriched.id))) {
+        updateCommentCount(post.id, commentCountRef.current + 1);
+      }
       setInput('');
       setReplyTarget(null);
     } catch (err: any) {
@@ -253,9 +316,9 @@ export function PostDetailModal({
       } else {
         setComments((prev) => prev.filter((c) => c.id !== comment.id));
       }
-      const nextCount = Math.max(0, commentCount - 1);
-      setCommentCount(nextCount);
-      onCommentCountChange?.(post.id, nextCount);
+      if (!seenDeleteEvents.current.has(Number(comment.id))) {
+        updateCommentCount(post.id, commentCountRef.current - 1);
+      }
     } catch (err: any) {
       showToast({
         kind: 'error',

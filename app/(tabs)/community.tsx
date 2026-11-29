@@ -31,7 +31,6 @@ import {
   FEED_SCOPES,
   FeedScope,
   PostSortKey,
-  TOPIC_FILTERS,
   TopicKey,
   filterAndSortPosts,
   getPostImages,
@@ -41,7 +40,6 @@ import { PlaceDetailModal } from '@/components/explore/PlaceDetailModal';
 import { ItineraryDetailModal } from '@/components/ItineraryDetailModal';
 import { showToast } from '@/components/Toast';
 import { confirmDialog } from '@/components/ConfirmDialog';
-import { Chip } from '@/components/ui/Chip';
 import { FAB } from '@/components/ui/FAB';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { WF_PAPER } from '@/constants/Colors';
@@ -56,9 +54,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 const HIDDEN_POSTS_STORAGE_KEY = 'wayfare_hidden_post_ids';
 
 const PAGE_SIZE = 10;
-
-/** 5 chủ đề hiển thị nhanh; các chủ đề còn lại nằm trong sheet Bộ lọc. */
-const QUICK_TOPICS = TOPIC_FILTERS.slice(0, 5);
 
 interface LightboxState {
   images: string[];
@@ -747,6 +742,10 @@ export default function CommunityScreen() {
     setCommentOverrides((prev) => ({ ...prev, [postId]: count }));
   };
 
+  const handleLikeCountChange = (postId: number, count: number) => {
+    setLikesCount((prev) => ({ ...prev, [postId]: count }));
+  };
+
   const onRefresh = () => {
     setRefreshing(true);
     setFullPosts(null);
@@ -998,19 +997,6 @@ export default function CommunityScreen() {
               </TouchableOpacity>
             </View>
 
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-              {QUICK_TOPICS.map((item) => (
-                <Chip
-                  key={item.key}
-                  label={item.label}
-                  active={topic === item.key}
-                  onPress={() => {
-                    setTopic(item.key);
-                    scrollRef.current?.scrollToOffset({ offset: 0, animated: true });
-                  }}
-                />
-              ))}
-            </ScrollView>
           </View>
           </>
         }
@@ -1054,6 +1040,7 @@ export default function CommunityScreen() {
         onPressPlace={handleOpenPlace}
         onPressAuthor={(userId) => setSelectedUserId(userId)}
         onSubmitReport={submitReport}
+        onLikeCountChange={handleLikeCountChange}
         onCommentCountChange={handleCommentCountChange}
       />
 
@@ -1073,11 +1060,9 @@ export default function CommunityScreen() {
           if (editingPost && post) {
             patchPost(editingPost.id, post);
             setEditingPost(null);
-            showToast({
-              kind: 'success',
-              title: 'Đã cập nhật bài viết',
-              message: 'Thay đổi của bạn đã được lưu lên cộng đồng.',
-            });
+            showToast(post.status === 'PENDING_REVIEW'
+              ? { kind: 'info', title: 'Bản chỉnh sửa đang chờ duyệt', message: 'Bài viết sẽ hiển thị lại sau khi quản trị viên xem xét.' }
+              : { kind: 'success', title: 'Đã cập nhật bài viết', message: 'Thay đổi của bạn đã được lưu lên cộng đồng.' });
           } else {
             setEditingPost(null);
             setFullPosts(null);

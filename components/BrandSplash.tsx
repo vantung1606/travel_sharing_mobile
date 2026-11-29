@@ -5,12 +5,12 @@ import {
   Image,
   Platform,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Text } from '@/components/Themed';
 import { SERIF_FONT } from '@/constants/Typography';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';

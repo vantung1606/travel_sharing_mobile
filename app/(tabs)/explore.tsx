@@ -22,8 +22,7 @@ import { ExploreFilterSheet } from '@/components/explore/ExploreFilterSheet';
 import { ExploreMapModal } from '@/components/explore/ExploreMapModal';
 import { FeaturedPlaceCard, PlaceCard } from '@/components/explore/PlaceCard';
 import { PlaceDetailModal } from '@/components/explore/PlaceDetailModal';
-import { PLACE_CATEGORIES, getRegionByCity, matchBudget, parsePriceVND } from '@/components/explore/exploreFilters';
-import { Chip } from '@/components/ui/Chip';
+import { getRegionByCity, matchBudget, parsePriceVND } from '@/components/explore/exploreFilters';
 import { FAB } from '@/components/ui/FAB';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { UserProfileModal } from '@/components/UserProfileModal';
@@ -39,19 +38,6 @@ import { tabBarVisibility } from '@/src/services/tabBarVisibility';
 const PAGE_SIZE = 50;
 const ALL = 'Tất cả';
 const SEARCH_DEBOUNCE_MS = 320;
-
-const HOT_EXPLORE_CITIES = [
-  { name: 'Tất cả', icon: '✨' },
-  { name: 'Đà Lạt', icon: '🌸' },
-  { name: 'Đà Nẵng', icon: '🌊' },
-  { name: 'Phú Quốc', icon: '🏖️' },
-  { name: 'Sa Pa', icon: '🏔️' },
-  { name: 'Ninh Bình', icon: '🛶' },
-  { name: 'Hà Nội', icon: '☕' },
-  { name: 'Hội An', icon: '🏮' },
-  { name: 'TP. Hồ Chí Minh', icon: '🌆' },
-  { name: 'Quy Nhơn', icon: '🏝️' },
-];
 
 /** Một dòng trong danh sách: hero 16:9 hoặc card địa điểm thường. */
 type ExploreRow =
@@ -652,48 +638,6 @@ export default function ExploreScreen() {
                   </TouchableOpacity>
                 </View>
 
-                {/* Dải Tọa Độ / Thành Phố Thịnh Hành */}
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.cityPillRow}>
-                  {HOT_EXPLORE_CITIES.map((c) => {
-                    const isSelected = (c.name === 'Tất cả' && selectedCity === ALL) || selectedCity === c.name;
-                    return (
-                      <TouchableOpacity
-                        key={c.name}
-                        activeOpacity={0.8}
-                        onPress={() => {
-                          const newCity = c.name === 'Tất cả' ? ALL : c.name;
-                          setSelectedCity(newCity);
-                          scrollToTop();
-                        }}
-                        style={[styles.cityPill, isSelected && styles.cityPillActive]}>
-                        <Text style={styles.cityPillIcon}>{c.icon}</Text>
-                        <Text style={[styles.cityPillText, isSelected && styles.cityPillTextActive]}>
-                          {c.name}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.chipRow}>
-                  {PLACE_CATEGORIES.map((cat) => (
-                    <Chip
-                      key={cat.label}
-                      label={cat.short}
-                      active={selectedCategory === cat.label}
-                      onPress={() => {
-                        setSelectedCategory(cat.label);
-                        scrollToTop();
-                      }}
-                    />
-                  ))}
-                </ScrollView>
               </>
             ) : null}
           </View>
@@ -1000,9 +944,11 @@ export default function ExploreScreen() {
         visible={isAddPlaceOpen}
         onClose={() => setIsAddPlaceOpen(false)}
         onPlaceCreated={(newPlace) => {
-          setPlaces((prev) => [newPlace, ...prev]);
-          setSelectedPlace(newPlace);
-          setDetailModalVisible(true);
+          if (newPlace.status === 'ACTIVE') {
+            setPlaces((prev) => [newPlace, ...prev]);
+            setSelectedPlace(newPlace);
+            setDetailModalVisible(true);
+          }
         }}
       />
 
@@ -1093,53 +1039,6 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: '700',
     color: '#FFFFFF',
-  },
-  cityPillRow: {
-    gap: 8,
-    paddingTop: 10,
-    paddingRight: 16,
-  },
-  cityPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    height: 36,
-    paddingHorizontal: 12,
-    borderRadius: 18,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  cityPillActive: {
-    backgroundColor: DS_COLOR.accent,
-    borderColor: DS_COLOR.accent,
-    shadowColor: DS_COLOR.accent,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 5,
-    elevation: 2,
-  },
-  cityPillIcon: {
-    fontSize: 13,
-  },
-  cityPillText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#475569',
-  },
-  cityPillTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  chipRow: {
-    gap: 8,
-    paddingTop: 10,
-    paddingRight: 16,
   },
   centerBox: {
     padding: 30,

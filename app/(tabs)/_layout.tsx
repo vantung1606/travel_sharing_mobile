@@ -220,33 +220,32 @@ export default function TabLayout() {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    let sessionChanged = false;
+    const unsubscribeAuth = authStorage.subscribe((session) => {
+      sessionChanged = true;
+      setCurrentUser(session);
+      if (session) {
+        setIsAuthOpen(false);
+        refreshUnreadCount();
+        refreshUnreadChatCount();
+      } else {
+        setIsChatOpen(false);
+        setIsNotificationOpen(false);
+        setUnreadNotifCount(0);
+        openAuth();
+        router.replace('/(tabs)/community');
+      }
+    });
+
     authStorage.getSession().then((session) => {
+      if (!active || sessionChanged) return;
       setCurrentUser(session);
       if (!session?.token) {
         openAuth();
       } else {
         refreshUnreadCount();
         refreshUnreadChatCount();
-      }
-    });
-
-    const unsubscribeAuth = authStorage.subscribe((session) => {
-      setCurrentUser(session);
-      if (session) {
-        // The OAuth callback can save the session after the browser closes.
-        setIsAuthOpen(false);
-        refreshUnreadCount();
-        refreshUnreadChatCount();
-      } else {
-        // ĐĂNG XUẤT: ẩn hết mọi lớp phủ đang mở (Chat / Thông báo), đưa app về tab
-        // khởi đầu (Cộng đồng) và mở ngay form đăng nhập TOÀN MÀN HÌNH — trên màn
-        // hình chỉ còn duy nhất form đăng nhập, người dùng không phải bấm qua bấm
-        // lại các dịch vụ để tìm lại chỗ đăng nhập.
-        setIsChatOpen(false);
-        setIsNotificationOpen(false);
-        setUnreadNotifCount(0);
-        openAuth();
-        router.replace('/(tabs)/community');
       }
     });
 
@@ -283,6 +282,7 @@ export default function TabLayout() {
     });
 
     return () => {
+      active = false;
       unsubscribeAuth();
       unsubscribeUnauth();
       unsubscribePrompt();

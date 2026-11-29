@@ -819,6 +819,14 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
       unsubscribeRoomRef.current = chatSocket.subscribeToRoom(room.id, (incoming) => {
         if (activeRoomIdRef.current !== String(room.id)) return;
 
+        if ((incoming as any)?.type === 'MESSAGE_DELETED') {
+          const deletedMessageId = String((incoming as any).messageId || '');
+          if (deletedMessageId) {
+            setMessages((prev) => prev.filter((message) => String(message.id) !== deletedMessageId));
+          }
+          return;
+        }
+
         const normalized = normalizeIncomingMessage(incoming, currentUserIdRef.current, currentUserEmailRef.current);
         if (normalized.id == null) return;
 
@@ -1374,6 +1382,30 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
     }
   };
 
+  const deletingMessageIdsRef = useRef(new Set<string>());
+  const handleDeleteMessage = async (message: ChatMessage) => {
+    if (!activeRoom || !message.isMe || message.isPending || message.isFailed || message.id == null) return;
+    const messageId = String(message.id);
+    if (deletingMessageIdsRef.current.has(messageId)) return;
+    const confirmed = await confirmDialog({
+      title: 'Xóa tin nhắn này?',
+      message: 'Tin nhắn sẽ được xóa khỏi cuộc trò chuyện cho mọi người.',
+      confirmText: 'Xóa tin nhắn',
+      destructive: true,
+    });
+    if (!confirmed || activeRoomIdRef.current !== String(activeRoom.id)) return;
+
+    deletingMessageIdsRef.current.add(messageId);
+    try {
+      await chatApi.deleteMessage(activeRoom.id, messageId);
+      setMessages((prev) => prev.filter((item) => String(item.id) !== messageId));
+    } catch (error: any) {
+      showToast({ kind: 'error', title: 'Không xóa được tin nhắn', message: error?.response?.data?.message || error?.message || 'Vui lòng thử lại.' });
+    } finally {
+      deletingMessageIdsRef.current.delete(messageId);
+    }
+  };
+
   // ── Derived data ──────────────────────────────────────────
   const aiRoom = useMemo(() => rooms.find((room) => room.type === 'AI'), [rooms]);
 
@@ -1444,6 +1476,11 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
   const openItinerary = (itinerary: ItineraryItem) => {
     setSelectedItinForModal(itinerary);
     setItinModalVisible(true);
+  };
+
+  const navigateOutOfChat = (route: any) => {
+    onClose();
+    setTimeout(() => router.push(route), 320);
   };
 
   const openAttachment = async (url: string) => {
@@ -1635,12 +1672,10 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
             }
           }}
           onOpenPlace={(placeId) => {
-            onClose();
-            router.push({ pathname: '/(tabs)/explore', params: { placeId: String(placeId) } });
+            navigateOutOfChat({ pathname: '/(tabs)/explore', params: { placeId: String(placeId) } });
           }}
           onOpenPost={(postId) => {
-            onClose();
-            router.push({ pathname: '/(tabs)/community', params: { postId: String(postId) } });
+            navigateOutOfChat({ pathname: '/(tabs)/community', params: { postId: String(postId) } });
           }}
           onNavigate={(path) => {
             const route = resolveAppRoute(path);
@@ -1648,8 +1683,7 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
               showToast({ kind: 'info', title: 'Chưa mở được nội dung này trong ứng dụng' });
               return;
             }
-            onClose();
-            router.push(route as any);
+            navigateOutOfChat(route as any);
           }}
         />
       );
@@ -1765,7 +1799,13 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
             </View>
           )}
 
-          <View
+          <TouchableOpacity
+            activeOpacity={1}
+            disabled={!isMe || message.isPending || message.isFailed || message.id == null}
+            onLongPress={() => void handleDeleteMessage(message)}
+            delayLongPress={380}
+            accessibilityRole={isMe ? 'button' : undefined}
+            accessibilityLabel={isMe ? 'Nhấn giữ để xóa tin nhắn này' : undefined}
             style={[
               styles.bubble,
               isMe ? styles.bubbleMe : styles.bubbleOther,
@@ -1825,7 +1865,7 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
                   ))}
               </View>
             )}
-          </View>
+          </TouchableOpacity>
 
           {message.isFailed && (
             <TouchableOpacity

@@ -4,13 +4,13 @@ import {
   Linking,
   ScrollView,
   StyleSheet,
-  Text,
   TextStyle,
   TouchableOpacity,
   View,
 } from 'react-native';
 
 import { WF_COLORS, WF_PAPER } from '@/constants/Colors';
+import { Text } from '@/components/Themed';
 
 export type RichFormatType =
   | 'bold'

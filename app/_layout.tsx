@@ -44,6 +44,7 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   const [loaded, error] = useFonts({
     SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
+    Arimo: require('../assets/fonts/Arimo-Variable.ttf'),
   });
   // On web, skip blocking launch splash to avoid animation stalls / hydration freeze
   const [showLaunchSplash, setShowLaunchSplash] = useState(Platform.OS !== 'web');

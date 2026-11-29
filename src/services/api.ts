@@ -1,4 +1,5 @@
 import { create } from 'axios';
+import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { authStorage, UserSession } from './authStorage';
 
@@ -29,6 +30,10 @@ apiClient.interceptors.request.use(
       const token = await authStorage.getToken();
       if (token && config.headers) {
         config.headers.Authorization = `Bearer ${token}`;
+      }
+      if (config.headers) {
+        config.headers['X-Wayfare-Platform'] = Platform.OS;
+        config.headers['X-Wayfare-App-Version'] = Constants.expoConfig?.version || Constants.nativeAppVersion || 'Unknown';
       }
     } catch (e) {
       console.warn('Could not attach token to request', e);
@@ -91,6 +96,7 @@ export interface PlaceItem {
   longitude?: number | null;
   isVerifiedHost?: boolean;
   isFeatured?: boolean;
+  status?: string;
   featuredOrder?: number;
   ownerName?: string;
   /** Thông tin người đăng (server trả sẵn) — dùng cho dòng "Được chia sẻ bởi". */
@@ -144,6 +150,7 @@ function mapPlace(raw: any): PlaceItem {
     longitude: raw?.longitude != null ? Number(raw.longitude) : null,
     isVerifiedHost: Boolean(raw?.isVerifiedHost),
     isFeatured: Boolean(raw?.isFeatured),
+    status: raw?.status,
     featuredOrder: raw?.featuredOrder != null ? Number(raw.featuredOrder) : undefined,
     ownerName: raw?.ownerName,
     ownerHandle: raw?.ownerHandle,
@@ -1323,6 +1330,10 @@ export const chatApi = {
 
   async deleteRoom(roomId: number | string): Promise<void> {
     await apiClient.delete(`/chat/rooms/${roomId}`);
+  },
+
+  async deleteMessage(roomId: number | string, messageId: number | string): Promise<void> {
+    await apiClient.delete(`/chat/rooms/${roomId}/messages/${messageId}`);
   },
 
   async getAvailableUsers(keyword?: string): Promise<ChatMember[]> {

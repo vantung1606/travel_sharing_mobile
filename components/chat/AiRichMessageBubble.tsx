@@ -2,11 +2,11 @@ import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { Text } from '@/components/Themed';
 import {
   ChatMessage,
   itineraryApi,

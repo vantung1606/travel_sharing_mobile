@@ -334,10 +334,13 @@ export function AddPlaceModal({ visible, onClose, onPlaceCreated }: AddPlaceModa
       };
 
       const created = await placeApi.createPlace(payload);
+      const isPublic = created.status === 'ACTIVE';
       showToast({
-        kind: 'success',
-        title: 'Đề xuất địa điểm thành công! 🎉',
-        message: 'Cảm ơn đóng góp của bạn. Địa điểm mới đã được lưu vào hệ thống.',
+        kind: isPublic ? 'success' : 'info',
+        title: isPublic ? 'Địa điểm đã được tạo' : 'Đã gửi đề xuất',
+        message: isPublic
+          ? `Địa điểm “${created.name}” đã được thêm vào bản đồ.`
+          : `“${created.name}” đang chờ Quản trị viên phê duyệt.`,
         duration: 4000,
       });
       resetForm();

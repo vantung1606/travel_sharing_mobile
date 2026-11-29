@@ -116,11 +116,14 @@ export function SharePostModal({
         visibility,
       });
 
+      const pendingReview = newPost.status === 'PENDING_REVIEW';
       showToast({
-        kind: 'success',
-        title: 'Đã chia sẻ thành công',
-        message: 'Bài viết đã được đăng lên Bảng tin của bạn! ✨',
-        icon: 'share-alt',
+        kind: pendingReview ? 'info' : 'success',
+        title: pendingReview ? 'Bản chia sẻ đang chờ duyệt' : 'Đã chia sẻ thành công',
+        message: pendingReview
+          ? 'Bản chia sẻ đã được nhận và sẽ xuất hiện trên bảng tin sau khi quản trị viên duyệt.'
+          : 'Bài viết đã được đăng lên Bảng tin của bạn.',
+        icon: pendingReview ? undefined : 'share-alt',
       });
 
       if (onPostShared) {

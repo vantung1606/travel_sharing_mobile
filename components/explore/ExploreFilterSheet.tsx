@@ -1,6 +1,7 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 
+import { Text } from '@/components/Themed';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Chip } from '@/components/ui/Chip';
 import { BUDGET_OPTIONS, EXPLORE_REGIONS, PLACE_CATEGORIES } from '@/components/explore/exploreFilters';

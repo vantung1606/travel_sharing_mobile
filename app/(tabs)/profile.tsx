@@ -52,6 +52,7 @@ import {
 } from '@/src/services/api';
 import { authStorage, UserSession } from '@/src/services/authStorage';
 import { authPrompt } from '@/src/services/authPrompt';
+import { chatSocket } from '@/src/services/chatSocket';
 import { savedPlaces } from '@/src/services/savedPlaces';
 import { tabBarVisibility } from '@/src/services/tabBarVisibility';
 import {
@@ -93,6 +94,8 @@ export default function ProfileScreen() {
   const savedPlacesRequestVersion = useRef(0);
   const savedPlaceMutations = useRef(new Set<string>());
   const bookmarkMutations = useRef(new Set<string>());
+  const postLikeMutations = useRef(new Set<string>());
+  const [likingPostIds, setLikingPostIds] = useState<number[]>([]);
   const profileMutation = useRef<'save' | 'avatar' | null>(null);
 
   // Active sub-tab: 3 tabs gọn gàng
@@ -164,6 +167,8 @@ export default function ProfileScreen() {
     setIsUploadingAvatar(false);
     setIsUploadingCover(false);
     setBookmarkedMap({});
+    setLikingPostIds([]);
+    postLikeMutations.current.clear();
     setDetailPost(null);
     setLightboxPost(null);
     setLightboxIndex(null);
@@ -246,6 +251,53 @@ export default function ProfileScreen() {
     const session = await authStorage.getSession();
     if (requestVersion === profileRequestVersion.current) await loadProfile(session);
   }, [loadProfile]);
+
+  const patchProfilePost = useCallback((postId: number, patch: Partial<PostItem>) => {
+    setProfileData(prev => prev ? {
+      ...prev,
+      posts: (prev.posts || []).map(post => post.id === postId ? { ...post, ...patch } : post),
+    } : prev);
+    setSavedPosts(prev => prev.map(post => post.id === postId ? { ...post, ...patch } : post));
+    setDetailPost(prev => prev?.id === postId ? { ...prev, ...patch } : prev);
+  }, []);
+
+  const handleTogglePostLike = async (postId: number) => {
+    if (!user?.token) {
+      authPrompt.open('login');
+      return;
+    }
+    const generation = profileGeneration.current;
+    const mutationKey = `${generation}:${postId}`;
+    if (postLikeMutations.current.has(mutationKey)) return;
+    postLikeMutations.current.add(mutationKey);
+    setLikingPostIds(prev => prev.includes(postId) ? prev : [...prev, postId]);
+    try {
+      const result = await postApi.toggleLike(postId);
+      if (generation !== profileGeneration.current) return;
+      patchProfilePost(postId, { isLiked: result.isLiked, likeCount: result.likeCount });
+    } catch (error: any) {
+      if (generation === profileGeneration.current) {
+        showToast({ kind: 'error', title: 'Không cập nhật được lượt thích', message: error?.response?.data?.message || error?.message || 'Vui lòng thử lại.' });
+      }
+    } finally {
+      postLikeMutations.current.delete(mutationKey);
+      if (generation === profileGeneration.current) setLikingPostIds(prev => prev.filter(id => id !== postId));
+    }
+  };
+
+  useEffect(() => {
+    if (!user?.token) return undefined;
+    chatSocket.connect();
+    return chatSocket.subscribeToCommunity(event => {
+      const postId = Number(event?.postId);
+      if (!postId) return;
+      if (event.type === 'LIKE_CHANGED' && Number.isFinite(Number(event.likeCount))) {
+        patchProfilePost(postId, { likeCount: Number(event.likeCount) });
+      } else if ((event.type === 'COMMENT_ADDED' || event.type === 'COMMENT_DELETED') && Number.isFinite(Number(event.commentCount))) {
+        patchProfilePost(postId, { commentCount: Number(event.commentCount) });
+      }
+    });
+  }, [user?.token, patchProfilePost]);
 
   const loadSavedPosts = useCallback(async () => {
     const requestVersion = ++savedPostsRequestVersion.current;
@@ -778,6 +830,12 @@ export default function ProfileScreen() {
             <Text style={[styles.postMeta, isSmallScreen && { fontSize: 10.5 }]}>
               {time} • 📍 {loc}
             </Text>
+            {post.status === 'PENDING_REVIEW' ? (
+              <View style={styles.pendingPostStatus}>
+                <FontAwesome name="clock-o" size={10} color="#A16207" />
+                <Text style={styles.pendingPostStatusText}>Đang chờ duyệt</Text>
+              </View>
+            ) : null}
           </View>
         </View>
 
@@ -804,14 +862,30 @@ export default function ProfileScreen() {
         ) : null}
 
         <View style={[styles.postFooter, isSmallScreen && { gap: 10 }]}>
-          <View style={styles.postStatItem}>
-            <FontAwesome name="heart" size={isSmallScreen ? 11 : 13} color="#EF4444" style={{ marginRight: 4 }} />
+          <TouchableOpacity
+            style={styles.postStatItem}
+            onPress={() => void handleTogglePostLike(post.id)}
+            disabled={likingPostIds.includes(post.id)}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel={post.isLiked ? 'Bỏ thích bài viết' : 'Thích bài viết'}
+            accessibilityState={{ disabled: likingPostIds.includes(post.id), selected: Boolean(post.isLiked) }}
+            hitSlop={{ top: 8, bottom: 8, left: 5, right: 5 }}
+          >
+            <FontAwesome name={post.isLiked ? 'heart' : 'heart-o'} size={isSmallScreen ? 11 : 13} color={post.isLiked ? '#EF4444' : DS_COLOR.inkMuted} style={{ marginRight: 4 }} />
             <Text style={[styles.postStatText, isSmallScreen && { fontSize: 11 }]}>{likes} thích</Text>
-          </View>
-          <View style={styles.postStatItem}>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.postStatItem}
+            onPress={() => setDetailPost(post)}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel={`Mở ${comments} bình luận`}
+            hitSlop={{ top: 8, bottom: 8, left: 5, right: 5 }}
+          >
             <FontAwesome name="comment-o" size={isSmallScreen ? 11 : 13} color={DS_COLOR.inkMuted} style={{ marginRight: 4 }} />
             <Text style={[styles.postStatText, isSmallScreen && { fontSize: 11 }]}>{comments} bình luận</Text>
-          </View>
+          </TouchableOpacity>
 
           <View style={{ flex: 1 }} />
 
@@ -857,7 +931,6 @@ export default function ProfileScreen() {
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[DS_COLOR.accent]} />
         }
-        stickyHeaderIndices={[1]}
         ListHeaderComponent={
           <>
             {/* ─── 1. HERO PROFILE CARD GỌN GÀNG (~290px) ─────────── */}
@@ -1470,9 +1543,15 @@ export default function ProfileScreen() {
       <PostDetailModal
         visible={Boolean(detailPost)}
         post={detailPost}
+        currentUserId={user?.id ?? null}
+        liked={Boolean(detailPost?.isLiked)}
+        likeCount={detailPost?.likeCount ?? detailPost?.likesCount ?? 0}
         onClose={() => setDetailPost(null)}
+        onToggleLike={() => detailPost && void handleTogglePostLike(detailPost.id)}
+        onLikeCountChange={(postId, count) => patchProfilePost(postId, { likeCount: count })}
         bookmarked={detailPost ? Boolean(bookmarkedMap[detailPost.id] ?? detailPost.isBookmarked ?? (activeTab === 'saved' && savedContentType === 'posts')) : false}
         onToggleBookmark={() => detailPost && handleToggleBookmark(detailPost.id)}
+        onCommentCountChange={(postId, count) => patchProfilePost(postId, { commentCount: count, commentsCount: count })}
       />
     </View>
   );
@@ -1770,6 +1849,22 @@ const styles = StyleSheet.create({
   postMeta: {
     fontSize: 11,
     color: DS_COLOR.inkMuted,
+  },
+  pendingPostStatus: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 4,
+    backgroundColor: '#FEF3C7',
+  },
+  pendingPostStatusText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#854D0E',
   },
   postTitle: {
     fontSize: DS_TYPE.body,

@@ -2,12 +2,11 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { Text, TextInput } from '@/components/Themed';
 import { itineraryApi } from '@/src/services/api';
 import { authStorage } from '@/src/services/authStorage';
 import { showToast } from '@/components/Toast';

@@ -3,12 +3,12 @@ import {
   Image,
   ScrollView,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
   useWindowDimensions,
 } from 'react-native';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { Text } from '@/components/Themed';
 import { PostItem } from '@/src/services/api';
 import { DS_COLOR } from '@/constants/DesignSystem';
 
@@ -19,51 +19,6 @@ export interface StoryTopic {
   imageUrl?: string | null;
   count?: number | null;
 }
-
-const FALLBACK_DESTINATION_STORIES: StoryTopic[] = [
-  {
-    id: 'dalat',
-    label: 'Đà Lạt',
-    query: 'Đà Lạt',
-    imageUrl: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=300&q=80',
-  },
-  {
-    id: 'danang',
-    label: 'Đà Nẵng',
-    query: 'Đà Nẵng',
-    imageUrl: 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=300&q=80',
-  },
-  {
-    id: 'phuquoc',
-    label: 'Phú Quốc',
-    query: 'Phú Quốc',
-    imageUrl: 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=300&q=80',
-  },
-  {
-    id: 'hagiang',
-    label: 'Hà Giang',
-    query: 'Hà Giang',
-    imageUrl: 'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=300&q=80',
-  },
-  {
-    id: 'sapa',
-    label: 'Sa Pa',
-    query: 'Sa Pa',
-    imageUrl: 'https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?auto=format&fit=crop&w=300&q=80',
-  },
-  {
-    id: 'ninhbinh',
-    label: 'Ninh Bình',
-    query: 'Ninh Bình',
-    imageUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=300&q=80',
-  },
-  {
-    id: 'hoian',
-    label: 'Hội An',
-    query: 'Hội An',
-    imageUrl: 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=300&q=80',
-  },
-];
 
 interface CommunityStoriesReelProps {
   posts?: PostItem[];
@@ -82,8 +37,8 @@ export function CommunityStoriesReel({
 }: CommunityStoriesReelProps) {
   const { width } = useWindowDimensions();
   const isSmall = width < 380;
-  const ringSize = isSmall ? 54 : 60;
-  const itemWidth = isSmall ? 64 : 72;
+  const ringSize = isSmall ? 44 : 48;
+  const itemWidth = isSmall ? 54 : 58;
   const [failedImages, setFailedImages] = React.useState<Record<string, boolean>>({});
 
   // Ưu tiên dữ liệu thống kê toàn hệ thống & toàn thời gian từ Backend (/posts/top-locations)
@@ -122,8 +77,7 @@ export function CommunityStoriesReel({
       .slice(0, 10);
   }, [topLocations, posts]);
 
-  const storiesToDisplay =
-    realLocationStories.length > 0 ? realLocationStories : FALLBACK_DESTINATION_STORIES;
+  const storiesToDisplay = realLocationStories.slice(0, 5);
   const isAllSelected = !selectedQuery.trim();
 
   return (
@@ -231,8 +185,8 @@ export function CommunityStoriesReel({
 const styles = StyleSheet.create({
   container: {
     backgroundColor: '#FFFDF8',
-    paddingTop: 10,
-    paddingBottom: 12,
+    paddingTop: 5,
+    paddingBottom: 6,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(30, 26, 21, 0.08)',
   },

@@ -436,10 +436,10 @@ export function AddPlaceModal({ visible, onClose, onPlaceCreated }: AddPlaceModa
       const isPublic = created.status === 'ACTIVE';
       showToast({
         kind: isPublic ? 'success' : 'info',
-        title: isPublic ? 'AI đã duyệt & công khai' : 'Đã gửi chờ Quản trị viên',
+        title: isPublic ? 'Địa điểm đã được tạo' : 'Đã gửi chờ Quản trị viên',
         message: isPublic
-          ? `Địa điểm “${created.name}” đã vượt qua thẩm định AI và hiển thị trên bản đồ.`
-          : `“${created.name}” cần kiểm tra thêm và đang chờ Quản trị viên phê duyệt.`,
+          ? `Địa điểm “${created.name}” đã được thêm vào bản đồ.`
+          : `“${created.name}” đã được gửi về Quản trị viên để phê duyệt.`,
         duration: 4000,
       });
       resetForm();

@@ -350,7 +350,7 @@ export function WelcomeAuthModal({
     <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={handleRequestClose}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}>
         <ScrollView
           style={styles.container}
           contentContainerStyle={[styles.content, { paddingHorizontal: isSmallScreen ? 12 : 20, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}

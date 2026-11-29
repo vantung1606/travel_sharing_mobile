@@ -173,7 +173,7 @@ export function NewChatSheet({ visible, onClose, onSelectRoom }: NewChatSheetPro
       </Animated.View>
 
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}
         style={styles.sheetDock}
         pointerEvents="box-none">
         <Animated.View style={[styles.sheet, { transform: [{ translateY: slideAnim }] }]}>

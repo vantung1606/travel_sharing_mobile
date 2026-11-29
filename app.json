@@ -13,6 +13,7 @@
     "android": {
       "package": "com.wayfare.travelmobile",
       "versionCode": 4,
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#FF5722",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

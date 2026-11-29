@@ -2265,7 +2265,7 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
                 paddingBottom: androidKeyboardHeight,
               },
             ]}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}
             keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
             <View style={styles.threadBody}>
               {loadingMessages ? (

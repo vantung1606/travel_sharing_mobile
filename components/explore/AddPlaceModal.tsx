@@ -64,6 +64,7 @@ export function AddPlaceModal({ visible, onClose, onPlaceCreated }: AddPlaceModa
   const [longitude, setLongitude] = useState('');
   const [isGeocoding, setIsGeocoding] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
+  const [gpsFeedback, setGpsFeedback] = useState<{ kind: 'info' | 'error'; text: string } | null>(null);
   const [description, setDescription] = useState('');
   const [openHours, setOpenHours] = useState('07:30 - 21:00');
   const [ticketPrice, setTicketPrice] = useState('');
@@ -88,12 +89,45 @@ export function AddPlaceModal({ visible, onClose, onPlaceCreated }: AddPlaceModa
     setImages([]);
     setShowUrlFallback(false);
     setUrlInput('');
+    setGpsFeedback(null);
+  };
+
+  const fetchNominatim = async (searchQuery: string): Promise<{ lat: number; lon: number } | null> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(searchQuery)}&format=json&limit=1&countrycodes=vn`;
+      const res = await fetch(url, {
+        signal: controller.signal,
+        headers: {
+          Accept: 'application/json',
+          'Accept-Language': 'vi,en;q=0.9',
+          'User-Agent': 'WayfareTravelMobile/1.0',
+        },
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (Array.isArray(data) && data.length > 0 && data[0].lat && data[0].lon) {
+        const lat = Number(data[0].lat);
+        const lon = Number(data[0].lon);
+        if (Number.isFinite(lat) && Number.isFinite(lon)) return { lat, lon };
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
   };
 
   const handleAutoGeocode = async () => {
     const cleanAddr = address.trim();
     const cleanCity = city.trim();
     if (!cleanAddr && !cleanCity) {
+      setGpsFeedback({
+        kind: 'info',
+        text: 'Vui lòng nhập địa chỉ cụ thể hoặc chọn tỉnh/thành trước khi lấy GPS.',
+      });
       showToast({
         kind: 'info',
         title: 'Nhập địa chỉ trước',
@@ -103,45 +137,62 @@ export function AddPlaceModal({ visible, onClose, onPlaceCreated }: AddPlaceModa
     }
 
     setIsGeocoding(true);
+    setGpsFeedback(null);
     try {
       const sanitized = cleanAddr.replace(/-/g, ', ').replace(/\//g, ', ').trim();
-      const query = `${sanitized}, ${cleanCity}, Việt Nam`;
-      const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=1&countrycodes=vn`;
-      const res = await fetch(url, { headers: { 'Accept-Language': 'vi,en;q=0.9' } });
-      const data = await res.json();
-      if (Array.isArray(data) && data.length > 0 && data[0].lat && data[0].lon) {
-        setLatitude(Number(data[0].lat).toFixed(6));
-        setLongitude(Number(data[0].lon).toFixed(6));
+      const fullQuery = [sanitized, cleanCity, 'Việt Nam'].filter(Boolean).join(', ');
+      let coords = await fetchNominatim(fullQuery);
+
+      if (!coords && cleanCity) {
+        coords = await fetchNominatim(`${cleanCity}, Việt Nam`);
+      }
+
+      // Fallback sang bộ định vị gốc của thiết bị (Expo Location) nếu Nominatim bị chặn/timeout
+      if (!coords) {
+        try {
+          const nativeResults = await Location.geocodeAsync(fullQuery);
+          if (nativeResults?.length && Number.isFinite(nativeResults[0].latitude) && Number.isFinite(nativeResults[0].longitude)) {
+            coords = { lat: nativeResults[0].latitude, lon: nativeResults[0].longitude };
+          } else if (cleanCity) {
+            const cityNative = await Location.geocodeAsync(`${cleanCity}, Vietnam`);
+            if (cityNative?.length && Number.isFinite(cityNative[0].latitude) && Number.isFinite(cityNative[0].longitude)) {
+              coords = { lat: cityNative[0].latitude, lon: cityNative[0].longitude };
+            }
+          }
+        } catch {
+          // Bỏ qua nếu thiết bị không hỗ trợ geocoding ngoại tuyến
+        }
+      }
+
+      if (coords) {
+        setLatitude(coords.lat.toFixed(6));
+        setLongitude(coords.lon.toFixed(6));
+        setGpsFeedback(null);
         showToast({
           kind: 'success',
           title: 'Đã ghim GPS',
-          message: `Tọa độ: ${Number(data[0].lat).toFixed(4)}, ${Number(data[0].lon).toFixed(4)}`,
+          message: `Tọa độ: ${coords.lat.toFixed(4)}, ${coords.lon.toFixed(4)}`,
         });
       } else {
-        const cityUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(cleanCity + ', Việt Nam')}&format=json&limit=1&countrycodes=vn`;
-        const cityRes = await fetch(cityUrl);
-        const cityData = await cityRes.json();
-        if (Array.isArray(cityData) && cityData.length > 0 && cityData[0].lat && cityData[0].lon) {
-          setLatitude(Number(cityData[0].lat).toFixed(6));
-          setLongitude(Number(cityData[0].lon).toFixed(6));
-          showToast({
-            kind: 'success',
-            title: 'Đã ghim GPS khu vực',
-            message: `Tọa độ: ${Number(cityData[0].lat).toFixed(4)}, ${Number(cityData[0].lon).toFixed(4)}`,
-          });
-        } else {
-          showToast({
-            kind: 'info',
-            title: 'Không tìm thấy tọa độ tự động',
-            message: 'Hệ thống sẽ định vị ngầm khi Ban Quản Trị duyệt địa điểm.',
-          });
-        }
+        setGpsFeedback({
+          kind: 'info',
+          text: 'Chưa tìm thấy tọa độ chính xác từ địa chỉ này. Bạn có thể bấm "Vị trí hiện tại" hoặc gửi luôn để hệ thống tự định vị.',
+        });
+        showToast({
+          kind: 'info',
+          title: 'Không tìm thấy tọa độ tự động',
+          message: 'Bạn có thể dùng "Vị trí hiện tại" hoặc gửi đề xuất để hệ thống tự định vị.',
+        });
       }
     } catch {
+      setGpsFeedback({
+        kind: 'error',
+        text: 'Không thể kết nối dịch vụ bản đồ. Hãy thử bấm "Vị trí hiện tại".',
+      });
       showToast({
         kind: 'error',
         title: 'Lỗi định vị GPS',
-        message: 'Không thể kết nối đến máy chủ bản đồ vệ tinh OpenStreetMap.',
+        message: 'Không thể kết nối đến dịch vụ bản đồ.',
       });
     } finally {
       setIsGeocoding(false);
@@ -150,31 +201,79 @@ export function AddPlaceModal({ visible, onClose, onPlaceCreated }: AddPlaceModa
 
   const handleGetCurrentLocation = async () => {
     setIsLocating(true);
+    setGpsFeedback(null);
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        showToast({
-          kind: 'info',
-          title: 'Quyền vị trí bị từ chối',
-          message: 'Vui lòng cấp quyền vị trí thiết bị để lấy tọa độ hiện tại.',
-        });
+      const servicesEnabled = await Location.hasServicesEnabledAsync();
+      if (!servicesEnabled) {
+        const msg = 'Dịch vụ định vị (GPS) trên điện thoại đang tắt. Vui lòng bật GPS trong Cài đặt.';
+        setGpsFeedback({ kind: 'error', text: msg });
+        showToast({ kind: 'info', title: 'GPS đang tắt', message: msg });
         return;
       }
-      const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        const msg = 'Ứng dụng chưa được cấp quyền truy cập vị trí. Vui lòng cho phép quyền vị trí.';
+        setGpsFeedback({ kind: 'error', text: msg });
+        showToast({ kind: 'info', title: 'Quyền vị trí bị từ chối', message: msg });
+        return;
+      }
+
+      let loc: Location.LocationObject | null = null;
+      try {
+        loc = await Promise.race([
+          Location.getCurrentPositionAsync({
+            accuracy: Platform.OS === 'android' ? Location.Accuracy.Low : Location.Accuracy.Balanced,
+          }),
+          new Promise<null>((_, reject) => setTimeout(() => reject(new Error('GPS_TIMEOUT')), 10000)),
+        ]);
+      } catch {
+        loc = await Location.getLastKnownPositionAsync({ maxAge: 300000 });
+      }
+
       if (loc?.coords) {
-        setLatitude(loc.coords.latitude.toFixed(6));
-        setLongitude(loc.coords.longitude.toFixed(6));
+        const lat = loc.coords.latitude;
+        const lng = loc.coords.longitude;
+        setLatitude(lat.toFixed(6));
+        setLongitude(lng.toFixed(6));
+
+        // Tự động điền tỉnh/thành & địa chỉ nếu người dùng chưa nhập
+        if (!address.trim() || !city.trim()) {
+          try {
+            const [rev] = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
+            if (rev) {
+              const detectedCity = rev.city || rev.subregion || rev.region || '';
+              if (!city.trim() && detectedCity) setCity(detectedCity);
+              if (!address.trim()) {
+                const parts = [rev.streetNumber, rev.street, rev.district, rev.subregion, detectedCity]
+                  .filter(Boolean)
+                  .filter((v, i, arr) => arr.indexOf(v) === i);
+                if (parts.length > 0) setAddress(parts.join(' - '));
+              }
+            }
+          } catch {
+            // Không chặn luồng nếu reverse geocode thất bại
+          }
+        }
+
+        setGpsFeedback(null);
         showToast({
           kind: 'success',
           title: 'Đã ghim vị trí hiện tại',
-          message: `GPS: ${loc.coords.latitude.toFixed(4)}, ${loc.coords.longitude.toFixed(4)}`,
+          message: `GPS: ${lat.toFixed(4)}, ${lng.toFixed(4)}`,
         });
+      } else {
+        const msg = 'Không bắt được tín hiệu GPS lúc này. Hãy kiểm tra GPS thiết bị hoặc dùng "Lấy GPS từ địa chỉ".';
+        setGpsFeedback({ kind: 'error', text: msg });
+        showToast({ kind: 'error', title: 'Chưa lấy được GPS', message: msg });
       }
     } catch (e: any) {
+      const msg = e?.message || 'Không thể lấy vị trí hiện tại của thiết bị.';
+      setGpsFeedback({ kind: 'error', text: msg });
       showToast({
         kind: 'error',
         title: 'Lỗi lấy vị trí',
-        message: e?.message || 'Không thể lấy vị trí hiện tại của thiết bị.',
+        message: msg,
       });
     } finally {
       setIsLocating(false);
@@ -337,10 +436,10 @@ export function AddPlaceModal({ visible, onClose, onPlaceCreated }: AddPlaceModa
       const isPublic = created.status === 'ACTIVE';
       showToast({
         kind: isPublic ? 'success' : 'info',
-        title: isPublic ? 'Địa điểm đã được tạo' : 'Đã gửi đề xuất',
+        title: isPublic ? 'AI đã duyệt & công khai' : 'Đã gửi chờ Quản trị viên',
         message: isPublic
-          ? `Địa điểm “${created.name}” đã được thêm vào bản đồ.`
-          : `“${created.name}” đang chờ Quản trị viên phê duyệt.`,
+          ? `Địa điểm “${created.name}” đã vượt qua thẩm định AI và hiển thị trên bản đồ.`
+          : `“${created.name}” cần kiểm tra thêm và đang chờ Quản trị viên phê duyệt.`,
         duration: 4000,
       });
       resetForm();
@@ -489,11 +588,23 @@ export function AddPlaceModal({ visible, onClose, onPlaceCreated }: AddPlaceModa
                     Đã ghim GPS: {latitude}, {longitude}
                   </Text>
                 </View>
+              ) : gpsFeedback ? (
+                <View style={gpsFeedback.kind === 'error' ? styles.gpsBadgeError : styles.gpsBadgePending}>
+                  <FontAwesome
+                    name={gpsFeedback.kind === 'error' ? 'exclamation-circle' : 'info-circle'}
+                    size={12}
+                    color={gpsFeedback.kind === 'error' ? '#DC2626' : '#D97706'}
+                    style={{ marginRight: 6 }}
+                  />
+                  <Text style={gpsFeedback.kind === 'error' ? styles.gpsBadgeErrorText : styles.gpsBadgePendingText}>
+                    {gpsFeedback.text}
+                  </Text>
+                </View>
               ) : (
                 <View style={styles.gpsBadgePending}>
                   <FontAwesome name="info-circle" size={12} color="#D97706" style={{ marginRight: 6 }} />
                   <Text style={styles.gpsBadgePendingText}>
-                    Chưa ghim GPS (Hệ thống sẽ định vị ngầm tự động khi duyệt)
+                    Chưa ghim GPS (Hệ thống sẽ tự động định vị theo địa chỉ khi lưu)
                   </Text>
                 </View>
               )}
@@ -842,9 +953,27 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   gpsBadgePendingText: {
+    flex: 1,
     fontSize: 10.5,
     fontWeight: '600',
     color: '#D97706',
+  },
+  gpsBadgeError: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 5,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    marginBottom: 10,
+  },
+  gpsBadgeErrorText: {
+    flex: 1,
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: '#DC2626',
   },
   urlToggleText: {
     fontSize: 11,

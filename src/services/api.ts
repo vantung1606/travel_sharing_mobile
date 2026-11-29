@@ -423,6 +423,10 @@ export const placeApi = {
     const res = await apiClient.get<ApiResponse<PlaceItem[]>>('/places/my-places');
     return Array.isArray(res.data.data) ? res.data.data.map(mapPlace) : [];
   },
+
+  async deletePlace(id: number): Promise<void> {
+    await apiClient.delete(`/places/${id}`);
+  },
 };
 
 export interface CreatePlacePayload {

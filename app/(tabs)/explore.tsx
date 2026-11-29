@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 
 import { BrandedLoading } from '@/components/BrandedLoading';
+import { confirmDialog } from '@/components/ConfirmDialog';
 import { Text, TextInput } from '@/components/Themed';
 import { AddPlaceModal } from '@/components/explore/AddPlaceModal';
 import { ExploreFilterSheet } from '@/components/explore/ExploreFilterSheet';
@@ -78,6 +79,7 @@ export default function ExploreScreen() {
   const [savedDetails, setSavedDetails] = useState<Record<string, PlaceItem>>({});
   const [myPlaces, setMyPlaces] = useState<PlaceItem[]>([]);
   const [loadingMyPlaces, setLoadingMyPlaces] = useState<boolean>(false);
+  const [deletingPlaceId, setDeletingPlaceId] = useState<number | null>(null);
   const [hasConnectionError, setHasConnectionError] = useState<boolean>(false);
 
   // Tỉnh/thành đã gặp, tích luỹ qua các lần tải để chip trong sheet không
@@ -567,6 +569,41 @@ export default function ExploreScreen() {
     scrollRef.current?.scrollToOffset({ offset: 0, animated: true });
   };
 
+  const handleDeleteSubmittedPlace = async (place: PlaceItem) => {
+    const confirmed = await confirmDialog({
+      title: 'Xóa địa điểm này?',
+      message: `Địa điểm "${place.name}" sẽ bị xóa khỏi hệ thống và không thể khôi phục.`,
+      confirmText: 'Xóa địa điểm',
+      cancelText: 'Giữ lại',
+      destructive: true,
+    });
+    if (!confirmed) return;
+
+    setDeletingPlaceId(place.id);
+    try {
+      await placeApi.deletePlace(place.id);
+      setMyPlaces((prev) => prev.filter((p) => p.id !== place.id));
+      setPlaces((prev) => prev.filter((p) => p.id !== place.id));
+      if (selectedPlace?.id === place.id) {
+        setDetailModalVisible(false);
+        setSelectedPlace(null);
+      }
+      showToast({
+        kind: 'success',
+        title: 'Đã xóa địa điểm',
+        message: `Đã xóa "${place.name}" khỏi hệ thống.`,
+      });
+    } catch (err: any) {
+      showToast({
+        kind: 'error',
+        title: 'Không thể xóa địa điểm',
+        message: err?.response?.data?.message || err?.message || 'Vui lòng thử lại sau.',
+      });
+    } finally {
+      setDeletingPlaceId(null);
+    }
+  };
+
   const renderSubmittedCard = (place: PlaceItem) => {
     const st = (place.status || 'PENDING_APPROVAL').toUpperCase();
     const isApproved = st === 'ACTIVE';
@@ -612,8 +649,28 @@ export default function ExploreScreen() {
         ) : null}
 
         <View style={styles.submittedFooter}>
-          <Text style={styles.submittedActionHint}>Chạm để xem chi tiết địa điểm</Text>
-          <FontAwesome name="angle-right" size={16} color={DS_COLOR.inkMuted} />
+          <Text style={styles.submittedActionHint}>Chạm để xem chi tiết</Text>
+          <View style={styles.submittedFooterActions}>
+            <TouchableOpacity
+              style={styles.submittedDeleteBtn}
+              disabled={deletingPlaceId === place.id}
+              onPress={(e) => {
+                e.stopPropagation();
+                void handleDeleteSubmittedPlace(place);
+              }}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityLabel={`Xóa địa điểm ${place.name}`}>
+              {deletingPlaceId === place.id ? (
+                <ActivityIndicator size="small" color="#DC2626" />
+              ) : (
+                <>
+                  <FontAwesome name="trash-o" size={13} color="#DC2626" />
+                  <Text style={styles.submittedDeleteText}>Xóa</Text>
+                </>
+              )}
+            </TouchableOpacity>
+            <FontAwesome name="angle-right" size={16} color={DS_COLOR.inkMuted} />
+          </View>
         </View>
       </TouchableOpacity>
     );
@@ -1659,5 +1716,26 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: DS_COLOR.accent,
+  },
+  submittedFooterActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  submittedDeleteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 6,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  submittedDeleteText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#DC2626',
   },
 });

@@ -191,8 +191,13 @@ export function PostCard({
       {/* Banner chờ duyệt */}
       {isPending ? (
         <View style={styles.pendingBanner}>
-          <FontAwesome name="clock-o" size={12} color="#D97706" />
-          <Text style={styles.pendingText}>Bài viết đang chờ quản trị viên duyệt</Text>
+          <FontAwesome name="clock-o" size={12} color="#D97706" style={{ marginTop: 2 }} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.pendingText}>Bài viết đang chờ quản trị viên duyệt</Text>
+            {post.aiFlagReason ? (
+              <Text style={styles.pendingReasonText}>{post.aiFlagReason}</Text>
+            ) : null}
+          </View>
         </View>
       ) : null}
 
@@ -482,7 +487,7 @@ const styles = StyleSheet.create({
   },
   pendingBanner: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 7,
     backgroundColor: '#FEF3C7',
     marginHorizontal: 14,
@@ -492,10 +497,15 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   pendingText: {
-    flex: 1,
     fontSize: 12,
-    color: '#D97706',
-    fontWeight: '600',
+    color: '#B45309',
+    fontWeight: '700',
+  },
+  pendingReasonText: {
+    fontSize: 11.5,
+    color: '#92400E',
+    marginTop: 2,
+    lineHeight: 16,
   },
   bodyBlock: {
     paddingHorizontal: 14,

@@ -764,7 +764,7 @@ export default function CommunityScreen() {
   };
 
   const handleScopeChange = (key: FeedScope) => {
-    if ((key === 'following' || key === 'saved') && !session) {
+    if ((key === 'following' || key === 'saved' || key === 'mine') && !session) {
       authPrompt.open();
       return;
     }
@@ -1067,7 +1067,7 @@ export default function CommunityScreen() {
             setEditingPost(null);
             setFullPosts(null);
             setSavedPosts(null);
-            setScope('all');
+            setScope(post?.status === 'PENDING_REVIEW' ? 'mine' : 'all');
             resetFilters();
             if (post?.status === 'PENDING_REVIEW') {
               const isDebt = (post.category && post.category.includes('Đòi nợ')) || (post.aiFlagReason && post.aiFlagReason.toLowerCase().includes('đòi nợ'));

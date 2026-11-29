@@ -24,13 +24,14 @@ export function formatCount(value?: number | null): string {
   return `${m % 1 === 0 ? m.toFixed(0) : m.toFixed(1).replace('.', ',')}tr`;
 }
 
-export type FeedScope = 'all' | 'following' | 'saved';
+export type FeedScope = 'all' | 'following' | 'saved' | 'mine';
 export type PostSortKey = 'newest' | 'popular' | 'has_itinerary';
 
 export const FEED_SCOPES: { key: FeedScope; label: string; icon: string }[] = [
   { key: 'all', label: 'Dành cho bạn', icon: 'compass' },
   { key: 'following', label: 'Đang theo dõi', icon: 'user-o' },
   { key: 'saved', label: 'Đã lưu', icon: 'bookmark-o' },
+  { key: 'mine', label: 'Bài của tôi', icon: 'file-text-o' },
 ];
 
 export const SORT_OPTIONS: { key: PostSortKey; label: string; hint: string }[] = [
@@ -190,6 +191,10 @@ export function filterAndSortPosts(
   let list = posts.filter((p) => {
     if (scope === 'following') {
       if (p.authorId == null || !followingIds.has(Number(p.authorId))) return false;
+    }
+    if (scope === 'mine') {
+      const owned = Boolean(p.isOwner || (opts.currentUserId != null && p.authorId === opts.currentUserId));
+      if (!owned) return false;
     }
     if (!matchesTopic(p, topic)) return false;
     if (!matchesHashtag(p, hashtag)) return false;

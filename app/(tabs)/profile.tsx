@@ -1,7 +1,7 @@
 import { shareInApp } from '@/src/services/inAppShare';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import * as ImagePicker from 'expo-image-picker';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -79,6 +79,7 @@ export type ProfileTab = 'itineraries' | 'posts' | 'saved';
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const { userId: routeUserId } = useLocalSearchParams<{ userId?: string }>();
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
   const isSmallScreen = screenWidth < 380;
@@ -138,6 +139,14 @@ export default function ProfileScreen() {
   const [followModalVisible, setFollowModalVisible] = useState<boolean>(false);
   const [followModalInitialTab, setFollowModalInitialTab] = useState<'followers' | 'following'>('followers');
   const [selectedUserIdForModal, setSelectedUserIdForModal] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!routeUserId) return;
+    const parsed = Number(routeUserId);
+    if (Number.isFinite(parsed) && parsed > 0 && parsed !== user?.id) {
+      setSelectedUserIdForModal(parsed);
+    }
+  }, [routeUserId, user?.id]);
 
   // Itinerary Detail Modal state
   const [selectedItinerary, setSelectedItinerary] = useState<ItineraryItem | null>(null);
@@ -616,6 +625,7 @@ export default function ProfileScreen() {
         setIsUploadingCover(true);
         const uploadedUrl = await uploadApi.uploadSingle(result.assets[0].uri);
         if (generation !== profileGeneration.current) return;
+        await userApi.updateProfile({ coverImageUrl: uploadedUrl });
         setProfileData((prev) => (prev ? { ...prev, coverImageUrl: uploadedUrl } : null));
         showToast({
           kind: 'success',

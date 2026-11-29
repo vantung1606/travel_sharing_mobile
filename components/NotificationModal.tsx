@@ -216,9 +216,18 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
 
     // 5. Địa điểm
     if (urlLower.includes('/places') || type === 'PLACE_APPROVED') {
+      const matchPlace = rawUrl.match(/\/places\/(\d+)/i) || rawUrl.match(/[?&]placeId=(\d+)/i);
+      const targetPlaceId = matchPlace ? matchPlace[1] : undefined;
       onClose();
       setTimeout(() => {
-        router.push('/(tabs)/explore');
+        if (targetPlaceId) {
+          router.push({
+            pathname: '/(tabs)/explore',
+            params: { placeId: String(targetPlaceId) },
+          });
+        } else {
+          router.push('/(tabs)/explore');
+        }
       }, 200);
       return;
     }

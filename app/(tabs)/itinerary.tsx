@@ -270,8 +270,9 @@ export default function ItineraryScreen() {
 
       // Filter tag
       if (activeFilterTag === 'ai' && !itin.isAiGenerated) return false;
-      if (activeFilterTag === 'group' && !itin.groupType?.toLowerCase().includes('nhóm')) return false;
-      if (activeFilterTag === 'family' && !itin.groupType?.toLowerCase().includes('gia đình')) return false;
+      const groupLower = (itin.groupType || '').toLowerCase();
+      if (activeFilterTag === 'group' && !groupLower.includes('nhóm') && !groupLower.includes('bạn bè')) return false;
+      if (activeFilterTag === 'family' && !groupLower.includes('gia đình')) return false;
 
       // Search Query
       if (searchQuery.trim()) {

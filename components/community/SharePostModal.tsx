@@ -134,7 +134,7 @@ export function SharePostModal({
       showToast({
         kind: 'error',
         title: 'Chia sẻ thất bại',
-        message: err?.message || 'Có lỗi xảy ra, vui lòng thử lại sau.',
+        message: err?.response?.data?.message || err?.message || 'Có lỗi xảy ra, vui lòng thử lại sau.',
       });
     } finally {
       submittingRef.current = false;

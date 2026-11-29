@@ -2,7 +2,7 @@
   "expo": {
     "name": "Wayfare Travel",
     "slug": "wayfare-travel",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "wayfare",
@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.wayfare.travelmobile",
-      "versionCode": 3,
+      "versionCode": 4,
       "adaptiveIcon": {
         "backgroundColor": "#FF5722",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

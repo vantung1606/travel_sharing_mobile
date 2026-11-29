@@ -168,10 +168,10 @@ export function CommunityStoriesReel({
               <Text
                 style={[
                   styles.storyLabel,
-                  isSmall && { fontSize: 10.5 },
+                  isSmall && { fontSize: 11 },
                   isSelected && styles.storyLabelActive,
                 ]}
-                numberOfLines={1}>
+                numberOfLines={2}>
                 {story.label}
               </Text>
             </TouchableOpacity>
@@ -216,6 +216,8 @@ const styles = StyleSheet.create({
   },
   storyItem: {
     alignItems: 'center',
+    minWidth: 68,
+    maxWidth: 92,
   },
   ringOuter: {
     padding: 2,

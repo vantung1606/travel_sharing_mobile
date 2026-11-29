@@ -189,6 +189,9 @@ export function filterAndSortPosts(
   const { scope, topic, hashtag, search, sort, followingIds } = opts;
 
   let list = posts.filter((p) => {
+    if (scope !== 'mine' && p.status === 'PENDING_REVIEW') {
+      return false;
+    }
     if (scope === 'following') {
       if (p.authorId == null || !followingIds.has(Number(p.authorId))) return false;
     }

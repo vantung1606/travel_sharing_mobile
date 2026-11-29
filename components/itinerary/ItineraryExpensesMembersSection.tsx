@@ -66,11 +66,12 @@ export function ItineraryExpensesMembersSection({
   }, [itineraryId]);
 
   useEffect(() => {
-    loadData();
-    authStorage.getSession().then((s) => setCurrentUser(s ? (s.user ?? s) : null)).catch(() => {});
+    const timer = setTimeout(() => {
+      void loadData();
+      authStorage.getSession().then((s) => setCurrentUser(s ? (s.user ?? s) : null)).catch(() => {});
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadData]);
-
-  if (!itineraryId) return null;
 
   const rawOwnerEmail = (detailCreator.email || creatorEmail || '').trim().toLowerCase();
   const ownerFromMembers = members.find(
@@ -82,15 +83,18 @@ export function ItineraryExpensesMembersSection({
   const ownerDisplayEmail = ownerFromMembers?.email || detailCreator.email || creatorEmail || '';
   const ownerEmailKey = ownerDisplayEmail.trim().toLowerCase();
 
-  const companions: any[] = [];
-  const seenKeys = new Set<string>(ownerEmailKey ? [ownerEmailKey] : []);
-  for (const m of members) {
-    if (String(m.role || '').toUpperCase() === 'OWNER') continue;
-    const key = String(m.email || m.userId || m.id || '').trim().toLowerCase();
-    if (!key || seenKeys.has(key)) continue;
-    seenKeys.add(key);
-    companions.push(m);
-  }
+  const companions = useMemo(() => {
+    const result: any[] = [];
+    const seenKeys = new Set<string>(ownerEmailKey ? [ownerEmailKey] : []);
+    for (const member of members) {
+      if (String(member.role || '').toUpperCase() === 'OWNER') continue;
+      const key = String(member.email || member.userId || member.id || '').trim().toLowerCase();
+      if (!key || seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      result.push(member);
+    }
+    return result;
+  }, [members, ownerEmailKey]);
 
   const actualTotal = expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
   const totalPeople = 1 + companions.length;
@@ -165,6 +169,8 @@ export function ItineraryExpensesMembersSection({
     if (selectedCategoryFilter === 'ALL') return expenses;
     return expenses.filter((e) => (e.category || 'Khác') === selectedCategoryFilter);
   }, [expenses, selectedCategoryFilter]);
+
+  if (!itineraryId) return null;
 
   const handleLeaveTrip = async () => {
     if (!currentUser?.id || !itineraryId) return;

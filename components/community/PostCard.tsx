@@ -113,10 +113,6 @@ export function PostCard({
               </Text>
             </TouchableOpacity>
 
-            {authorTier.icon ? (
-              <Text style={styles.tierIconText}>{authorTier.icon}</Text>
-            ) : null}
-
             {post.sharedPost ? (
               <Text style={styles.sharedActionText}>đã chia sẻ</Text>
             ) : null}
@@ -157,14 +153,6 @@ export function PostCard({
                 </TouchableOpacity>
               </>
             ) : null}
-            {authorTier.name ? (
-              <>
-                <Text style={styles.metaDot}>·</Text>
-                <View style={[styles.authorTierPill, { backgroundColor: authorTier.badgeBg || '#F1F5F9' }]}>
-                  <Text style={styles.authorTierText} numberOfLines={1}>{authorTier.name}</Text>
-                </View>
-              </>
-            ) : null}
             {isPrivate ? (
               <>
                 <Text style={styles.metaDot}>·</Text>
@@ -175,7 +163,12 @@ export function PostCard({
                 <Text style={styles.metaDot}>·</Text>
                 <FontAwesome name="users" size={10} color="#9CA3AF" />
               </>
-            ) : <FontAwesome name="globe" size={11} color="#64748B" />}
+            ) : (
+              <>
+                <Text style={styles.metaDot}>·</Text>
+                <FontAwesome name="globe" size={11} color="#64748B" />
+              </>
+            )}
           </View>
         </View>
 

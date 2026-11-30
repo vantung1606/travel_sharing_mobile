@@ -492,7 +492,6 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
 
   const [inputText, setInputText] = useState('');
   const [inputHeight, setInputHeight] = useState(40);
-  const [androidKeyboardHeight, setAndroidKeyboardHeight] = useState(0);
   const router = useRouter();
   const [sending, setSending] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -608,21 +607,16 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
 
   useEffect(() => stopRoomRealtime, [stopRoomRealtime]);
 
-  // Lắng nghe bàn phím trên Android để đẩy ô nhập lên trên bàn phím (Laban Key, Gboard, v.v.)
+  // Cuộn danh sách tin nhắn xuống đáy khi bàn phím mở trên Android
   useEffect(() => {
     if (Platform.OS !== 'android') return;
-    const showSub = Keyboard.addListener('keyboardDidShow', (e) => {
-      setAndroidKeyboardHeight(e.endCoordinates.height);
+    const showSub = Keyboard.addListener('keyboardDidShow', () => {
       setTimeout(() => {
         listRef.current?.scrollToEnd({ animated: true });
       }, 120);
     });
-    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
-      setAndroidKeyboardHeight(0);
-    });
     return () => {
       showSub.remove();
-      hideSub.remove();
     };
   }, []);
 
@@ -2282,14 +2276,9 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
         ) : (
           /* ── Thread ─────────────────────────────────────── */
           <KeyboardAvoidingView
-            style={[
-              styles.threadScreen,
-              Platform.OS === 'android' && androidKeyboardHeight > 0 && {
-                paddingBottom: androidKeyboardHeight,
-              },
-            ]}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
+            style={styles.threadScreen}
+            behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}
+            keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
             <View style={styles.threadBody}>
               {loadingMessages ? (
                 <MessagesSkeleton />

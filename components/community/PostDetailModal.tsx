@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -98,6 +99,27 @@ export function PostDetailModal({
   const [submitting, setSubmitting] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [menuVisible, setMenuVisible] = useState(false);
+  const [androidKeyboardOverlap, setAndroidKeyboardOverlap] = useState(0);
+  const bodyContainerRef = useRef<any>(null);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const showSub = Keyboard.addListener('keyboardDidShow', (e) => {
+      const keyboardTop = e?.endCoordinates?.screenY;
+      if (typeof keyboardTop === 'number' && bodyContainerRef.current?.measureInWindow) {
+        bodyContainerRef.current.measureInWindow((_x: number, y: number, _w: number, h: number) => {
+          setAndroidKeyboardOverlap(Math.max(0, y + h - keyboardTop));
+        });
+      }
+    });
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      setAndroidKeyboardOverlap(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
   const [reportVisible, setReportVisible] = useState(false);
   const [reportSubmitting, setReportSubmitting] = useState(false);
   const activePostId = useRef<number | null>(null);
@@ -400,8 +422,14 @@ export function PostDetailModal({
           </View>
 
           <KeyboardAvoidingView
-            style={{ flex: 1 }}
-            behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}
+            ref={bodyContainerRef as any}
+            style={[
+              { flex: 1 },
+              Platform.OS === 'android' && androidKeyboardOverlap > 0 && {
+                paddingBottom: androidKeyboardOverlap,
+              },
+            ]}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
               {/* Author */}

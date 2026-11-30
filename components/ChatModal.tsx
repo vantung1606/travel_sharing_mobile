@@ -492,6 +492,8 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
 
   const [inputText, setInputText] = useState('');
   const [inputHeight, setInputHeight] = useState(40);
+  const [androidKeyboardOverlap, setAndroidKeyboardOverlap] = useState(0);
+  const threadContainerRef = useRef<any>(null);
   const router = useRouter();
   const [sending, setSending] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -607,16 +609,31 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
 
   useEffect(() => stopRoomRealtime, [stopRoomRealtime]);
 
-  // Cuộn danh sách tin nhắn xuống đáy khi bàn phím mở trên Android
+  // Đo chính xác phần bàn phím thực sự che lên khung chat trên Android (tránh bay lên trời hoặc bị che)
   useEffect(() => {
     if (Platform.OS !== 'android') return;
-    const showSub = Keyboard.addListener('keyboardDidShow', () => {
-      setTimeout(() => {
-        listRef.current?.scrollToEnd({ animated: true });
-      }, 120);
+    const showSub = Keyboard.addListener('keyboardDidShow', (e) => {
+      const keyboardTop = e?.endCoordinates?.screenY;
+      if (typeof keyboardTop === 'number' && threadContainerRef.current?.measureInWindow) {
+        threadContainerRef.current.measureInWindow((_x: number, y: number, _w: number, h: number) => {
+          const overlap = Math.max(0, y + h - keyboardTop);
+          setAndroidKeyboardOverlap(overlap);
+          setTimeout(() => {
+            listRef.current?.scrollToEnd({ animated: true });
+          }, 120);
+        });
+      } else {
+        setTimeout(() => {
+          listRef.current?.scrollToEnd({ animated: true });
+        }, 120);
+      }
+    });
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      setAndroidKeyboardOverlap(0);
     });
     return () => {
       showSub.remove();
+      hideSub.remove();
     };
   }, []);
 
@@ -2276,8 +2293,14 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
         ) : (
           /* ── Thread ─────────────────────────────────────── */
           <KeyboardAvoidingView
-            style={styles.threadScreen}
-            behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}
+            ref={threadContainerRef as any}
+            style={[
+              styles.threadScreen,
+              Platform.OS === 'android' && androidKeyboardOverlap > 0 && {
+                paddingBottom: androidKeyboardOverlap,
+              },
+            ]}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
             <View style={styles.threadBody}>
               {loadingMessages ? (

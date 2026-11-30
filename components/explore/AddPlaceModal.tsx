@@ -14,6 +14,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { WebView } from 'react-native-webview';
 
 import { Text, TextInput } from '@/components/Themed';
 import { showToast } from '@/components/Toast';
@@ -65,6 +66,8 @@ export function AddPlaceModal({ visible, onClose, onPlaceCreated }: AddPlaceModa
   const [isGeocoding, setIsGeocoding] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [gpsFeedback, setGpsFeedback] = useState<{ kind: 'info' | 'error'; text: string } | null>(null);
+  const [geoCandidates, setGeoCandidates] = useState<Array<{ lat: number; lon: number; label: string }>>([]);
+  const [showPinMap, setShowPinMap] = useState(false);
   const [description, setDescription] = useState('');
   const [openHours, setOpenHours] = useState('07:30 - 21:00');
   const [ticketPrice, setTicketPrice] = useState('');
@@ -90,39 +93,97 @@ export function AddPlaceModal({ visible, onClose, onPlaceCreated }: AddPlaceModa
     setShowUrlFallback(false);
     setUrlInput('');
     setGpsFeedback(null);
+    setGeoCandidates([]);
+    setShowPinMap(false);
   };
 
-  const fetchNominatim = async (searchQuery: string): Promise<{ lat: number; lon: number } | null> => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
-    try {
-      const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(searchQuery)}&format=json&limit=1&countrycodes=vn`;
-      const res = await fetch(url, {
-        signal: controller.signal,
-        headers: {
-          Accept: 'application/json',
-          'Accept-Language': 'vi,en;q=0.9',
-          'User-Agent': 'WayfareTravelMobile/1.0',
-        },
-      });
-      if (!res.ok) return null;
-      const data = await res.json();
-      if (Array.isArray(data) && data.length > 0 && data[0].lat && data[0].lon) {
-        const lat = Number(data[0].lat);
-        const lon = Number(data[0].lon);
-        if (Number.isFinite(lat) && Number.isFinite(lon)) return { lat, lon };
-      }
-      return null;
-    } catch {
-      return null;
-    } finally {
-      clearTimeout(timer);
-    }
+  const fetchSmartCandidates = async (cleanName: string, cleanAddr: string, cleanCity: string) => {
+    const sanitized = cleanAddr.replace(/-/g, ', ').replace(/\//g, ', ').trim();
+    const houseMatch = sanitized.match(/^\s*(\d+[a-zA-Z]?)\b/);
+    const targetHouse = houseMatch ? houseMatch[1].toLowerCase() : '';
+
+    const queries: string[] = [];
+    if (cleanName && sanitized) queries.push([cleanName, sanitized, cleanCity, 'Việt Nam'].filter(Boolean).join(', '));
+    if (sanitized) queries.push([sanitized, cleanCity, 'Việt Nam'].filter(Boolean).join(', '));
+    if (!queries.length && cleanCity) queries.push(`${cleanCity}, Việt Nam`);
+
+    const candidates: Array<{ lat: number; lon: number; label: string; hasHouse: boolean; score: number }> = [];
+    const pushCandidate = (lat: number, lon: number, label: string, hasHouse: boolean, isPoi: boolean) => {
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+      if (candidates.some((c) => Math.abs(c.lat - lat) < 0.00015 && Math.abs(c.lon - lon) < 0.00015)) return;
+      let score = 0;
+      if (hasHouse) score += 100;
+      if (isPoi) score += 40;
+      if (cleanCity && label.toLowerCase().includes(cleanCity.toLowerCase())) score += 20;
+      candidates.push({ lat, lon, label, hasHouse, score });
+    };
+
+    await Promise.all(
+      queries.slice(0, 2).map(async (q) => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 8000);
+        try {
+          const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=5&addressdetails=1&countrycodes=vn`;
+          const res = await fetch(url, {
+            signal: controller.signal,
+            headers: {
+              Accept: 'application/json',
+              'Accept-Language': 'vi,en;q=0.9',
+              'User-Agent': 'WayfareTravelMobile/1.0',
+            },
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data)) {
+              data.forEach((item: any) => {
+                const addrObj = item.address || {};
+                const itemHouse = String(addrObj.house_number || '').toLowerCase();
+                const hasHouse = Boolean(itemHouse && (!targetHouse || itemHouse === targetHouse));
+                const isPoi = ['amenity', 'tourism', 'shop', 'leisure', 'building'].includes(item.class);
+                pushCandidate(Number(item.lat), Number(item.lon), item.display_name || q, hasHouse, isPoi);
+              });
+            }
+          }
+        } catch {
+          // ignore
+        } finally {
+          clearTimeout(timer);
+        }
+
+        try {
+          const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=5`;
+          const res = await fetch(photonUrl);
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data?.features)) {
+              data.features.forEach((f: any) => {
+                const [lon, lat] = f?.geometry?.coordinates || [];
+                const p = f?.properties || {};
+                if (p.countrycode && String(p.countrycode).toUpperCase() !== 'VN') return;
+                const parts = [p.name, p.housenumber ? `${p.housenumber} ${p.street || ''}` : p.street, p.district, p.city || p.state].filter(Boolean);
+                const itemHouse = String(p.housenumber || '').toLowerCase();
+                const hasHouse = Boolean(itemHouse && (!targetHouse || itemHouse === targetHouse));
+                const isPoi = Boolean(p.osm_value && !['residential', 'primary', 'secondary', 'tertiary', 'unclassified'].includes(p.osm_value));
+                pushCandidate(Number(lat), Number(lon), parts.join(', ') || q, hasHouse, isPoi);
+              });
+            }
+          }
+        } catch {
+          // ignore
+        }
+      })
+    );
+
+    candidates.sort((a, b) => b.score - a.score);
+    const best = candidates[0] || null;
+    const isStreetOnly = Boolean(best && targetHouse && !best.hasHouse);
+    return { best, candidates: candidates.slice(0, 4), isStreetOnly };
   };
 
   const handleAutoGeocode = async () => {
     const cleanAddr = address.trim();
     const cleanCity = city.trim();
+    const cleanName = name.trim();
     if (!cleanAddr && !cleanCity) {
       setGpsFeedback({
         kind: 'info',
@@ -139,16 +200,14 @@ export function AddPlaceModal({ visible, onClose, onPlaceCreated }: AddPlaceModa
     setIsGeocoding(true);
     setGpsFeedback(null);
     try {
-      const sanitized = cleanAddr.replace(/-/g, ', ').replace(/\//g, ', ').trim();
-      const fullQuery = [sanitized, cleanCity, 'Việt Nam'].filter(Boolean).join(', ');
-      let coords = await fetchNominatim(fullQuery);
+      const { best, candidates, isStreetOnly } = await fetchSmartCandidates(cleanName, cleanAddr, cleanCity);
+      setGeoCandidates(candidates.map((c) => ({ lat: c.lat, lon: c.lon, label: c.label })));
+      let coords: { lat: number; lon: number } | null = best ? { lat: best.lat, lon: best.lon } : null;
 
-      if (!coords && cleanCity) {
-        coords = await fetchNominatim(`${cleanCity}, Việt Nam`);
-      }
-
-      // Fallback sang bộ định vị gốc của thiết bị (Expo Location) nếu Nominatim bị chặn/timeout
+      // Fallback sang bộ định vị gốc của thiết bị (Expo Location) nếu Nominatim/Photon không có kết quả
       if (!coords) {
+        const sanitized = cleanAddr.replace(/-/g, ', ').replace(/\//g, ', ').trim();
+        const fullQuery = [sanitized, cleanCity, 'Việt Nam'].filter(Boolean).join(', ');
         try {
           const nativeResults = await Location.geocodeAsync(fullQuery);
           if (nativeResults?.length && Number.isFinite(nativeResults[0].latitude) && Number.isFinite(nativeResults[0].longitude)) {
@@ -167,11 +226,21 @@ export function AddPlaceModal({ visible, onClose, onPlaceCreated }: AddPlaceModa
       if (coords) {
         setLatitude(coords.lat.toFixed(6));
         setLongitude(coords.lon.toFixed(6));
-        setGpsFeedback(null);
+        setShowPinMap(true);
+        if (isStreetOnly) {
+          setGpsFeedback({
+            kind: 'info',
+            text: 'OSM chưa có số nhà cụ thể — đã ghim theo tên đường, hãy chạm hoặc kéo ghim trên bản đồ bên dưới.',
+          });
+        } else {
+          setGpsFeedback(null);
+        }
         showToast({
           kind: 'success',
           title: 'Đã ghim GPS',
-          message: `Tọa độ: ${coords.lat.toFixed(4)}, ${coords.lon.toFixed(4)}`,
+          message: isStreetOnly
+            ? 'Đã ghim theo tuyến đường — bạn có thể kéo ghim trên bản đồ về đúng số nhà.'
+            : `Tọa độ: ${coords.lat.toFixed(4)}, ${coords.lon.toFixed(4)}`,
         });
       } else {
         setGpsFeedback({
@@ -579,7 +648,105 @@ export function AddPlaceModal({ visible, onClose, onPlaceCreated }: AddPlaceModa
                   )}
                   <Text style={[styles.gpsBtnText, { color: '#2563EB' }]}>Vị trí hiện tại</Text>
                 </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.gpsBtn, showPinMap && { backgroundColor: '#c25835', borderColor: '#c25835' }]}
+                  onPress={() => setShowPinMap((prev) => !prev)}
+                  activeOpacity={0.8}>
+                  <FontAwesome name="map-pin" size={13} color={showPinMap ? '#fff' : '#c25835'} style={{ marginRight: 6 }} />
+                  <Text style={[styles.gpsBtnText, { color: showPinMap ? '#fff' : '#c25835' }]}>
+                    {showPinMap ? 'Ẩn bản đồ' : 'Chỉnh ghim'}
+                  </Text>
+                </TouchableOpacity>
               </View>
+
+              {geoCandidates.length > 1 && (
+                <View style={styles.candidateBox}>
+                  <Text style={styles.candidateHint}>Chọn gợi ý gần đúng nhất rồi kéo ghim nếu cần:</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+                    {geoCandidates.map((cand, idx) => (
+                      <TouchableOpacity
+                        key={`${cand.lat}-${cand.lon}-${idx}`}
+                        style={styles.candidateChip}
+                        onPress={() => {
+                          setLatitude(cand.lat.toFixed(6));
+                          setLongitude(cand.lon.toFixed(6));
+                          setShowPinMap(true);
+                        }}>
+                        <Text style={styles.candidateChipText} numberOfLines={1}>
+                          📍 {cand.label}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                </View>
+              )}
+
+              {Platform.OS !== 'web' && (showPinMap || (Boolean(latitude) && Boolean(longitude))) && (
+                <View style={styles.pinMapContainer}>
+                  <Text style={styles.pinMapHint}>
+                    Chạm lên bản đồ hoặc kéo ghim cam để đặt đúng số nhà:
+                  </Text>
+                  <View style={styles.pinMapWrap}>
+                    <WebView
+                      key={`${latitude || '16.0544'}-${longitude || '108.2022'}`}
+                      originWhitelist={['*']}
+                      style={styles.pinMapWebView}
+                      scrollEnabled={false}
+                      onMessage={(event) => {
+                        try {
+                          const data = JSON.parse(event.nativeEvent.data);
+                          if (Number.isFinite(Number(data?.lat)) && Number.isFinite(Number(data?.lon))) {
+                            setLatitude(Number(data.lat).toFixed(6));
+                            setLongitude(Number(data.lon).toFixed(6));
+                            setGpsFeedback(null);
+                          }
+                        } catch {
+                          // ignore malformed message
+                        }
+                      }}
+                      source={{
+                        html: `<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>html,body,#map{margin:0;padding:0;width:100%;height:100%;}</style>
+</head>
+<body>
+  <div id="map"></div>
+  <script>
+    var initLat = ${Number.isFinite(Number(latitude)) && latitude ? Number(latitude) : 16.0544};
+    var initLon = ${Number.isFinite(Number(longitude)) && longitude ? Number(longitude) : 108.2022};
+    var map = L.map('map').setView([initLat, initLon], ${latitude && longitude ? 16 : 12});
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+    var icon = L.divIcon({
+      className: 'pin',
+      html: '<div style="width:26px;height:26px;border-radius:50%;background:#c25835;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.4);"></div>',
+      iconSize: [26, 26],
+      iconAnchor: [13, 13]
+    });
+    var marker = L.marker([initLat, initLon], { icon: icon, draggable: true }).addTo(map);
+    function sendPos(lat, lon) {
+      window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify({ lat: lat, lon: lon }));
+    }
+    marker.on('dragend', function(e) {
+      var p = e.target.getLatLng();
+      sendPos(p.lat, p.lng);
+    });
+    map.on('click', function(e) {
+      marker.setLatLng(e.latlng);
+      sendPos(e.latlng.lat, e.latlng.lng);
+    });
+  </script>
+</body>
+</html>`,
+                      }}
+                    />
+                  </View>
+                </View>
+              )}
 
               {latitude && longitude ? (
                 <View style={styles.gpsBadgeSuccess}>
@@ -957,6 +1124,50 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     fontWeight: '600',
     color: '#D97706',
+  },
+  candidateBox: {
+    marginBottom: 8,
+  },
+  candidateHint: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: WF_PAPER.inkMuted,
+    marginBottom: 4,
+  },
+  candidateChip: {
+    maxWidth: 230,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 6,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: WF_PAPER.cardBorder,
+    marginRight: 6,
+  },
+  candidateChipText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: WF_PAPER.inkPrimary,
+  },
+  pinMapContainer: {
+    marginBottom: 10,
+  },
+  pinMapHint: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: WF_PAPER.inkMuted,
+    marginBottom: 6,
+  },
+  pinMapWrap: {
+    height: 200,
+    borderRadius: 8,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: WF_PAPER.cardBorder,
+    backgroundColor: '#F3EFE6',
+  },
+  pinMapWebView: {
+    flex: 1,
   },
   gpsBadgeError: {
     flexDirection: 'row',

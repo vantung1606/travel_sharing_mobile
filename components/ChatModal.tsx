@@ -59,8 +59,7 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 const FALLBACK_AVATAR =
   'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80';
-const AI_FALLBACK_AVATAR =
-  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80';
+const AI_ROBOT_AVATAR = require('../assets/images/ai-robot-avatar.jpg');
 
 const QUICK_AI_PROMPTS = [
   '🌤️ Thời tiết & săn mây Đà Lạt',
@@ -1158,7 +1157,7 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
           id: messageId,
           roomId: room.id,
           senderName: 'Trợ lý du lịch',
-          senderAvatar: room.avatarUrl || AI_FALLBACK_AVATAR,
+          senderAvatar: room.avatarUrl || FALLBACK_AVATAR,
           content,
           messageType: 'TEXT',
           createdAt: new Date().toISOString(),
@@ -1784,9 +1783,7 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
                 </TouchableOpacity>
               ) : (
                 <Image
-                  source={{
-                    uri: message.senderAvatar || activeRoom?.avatarUrl || FALLBACK_AVATAR,
-                  }}
+                  source={AI_ROBOT_AVATAR}
                   style={styles.messageAvatar}
                 />
               )
@@ -1927,7 +1924,7 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
         accessibilityLabel={`Mở cuộc trò chuyện ${room.name}`}>
         <View style={styles.roomAvatarWrap}>
           <Image
-            source={{ uri: room.avatarUrl || FALLBACK_AVATAR }}
+            source={isAi ? AI_ROBOT_AVATAR : { uri: room.avatarUrl || FALLBACK_AVATAR }}
             style={[styles.roomAvatar, unread > 0 && styles.roomAvatarUnread]}
           />
 
@@ -2026,7 +2023,7 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
                 accessibilityLabel={activeRoom.type === 'DIRECT' ? `Xem trang cá nhân của ${activeRoom.name}` : `Quản lý thành viên nhóm ${activeRoom.name}`}>
                 <View style={styles.threadAvatarWrap}>
                   <Image
-                    source={{ uri: activeRoom.avatarUrl || FALLBACK_AVATAR }}
+                    source={activeRoom.type === 'AI' || activeRoom.isPinned ? AI_ROBOT_AVATAR : { uri: activeRoom.avatarUrl || FALLBACK_AVATAR }}
                     style={styles.threadAvatar}
                   />
                   {activeRoom.type !== 'AI' &&
@@ -2330,7 +2327,7 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
                     isAiTyping ? (
                       <View style={styles.typingRow}>
                         <Image
-                          source={{ uri: activeRoom.avatarUrl || AI_FALLBACK_AVATAR }}
+                          source={AI_ROBOT_AVATAR}
                           style={styles.typingAvatar}
                         />
                         <View style={styles.typingBubble}>

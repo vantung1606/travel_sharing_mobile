@@ -684,7 +684,7 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
     const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
     const distanceFromBottom =
       contentSize.height - (contentOffset.y + layoutMeasurement.height);
-    const nearBottom = distanceFromBottom < 90;
+    const nearBottom = distanceFromBottom < 160;
 
     nearBottomRef.current = nearBottom;
     setShowJumpToBottom(!nearBottom && contentSize.height > layoutMeasurement.height + 120);
@@ -854,6 +854,10 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
 
         if (!nearBottomRef.current && !normalized.isMe) {
           setNewMessageCount((count) => count + 1);
+        } else if (nearBottomRef.current || normalized.isMe) {
+          setTimeout(() => {
+            listRef.current?.scrollToEnd({ animated: true });
+          }, 90);
         }
       });
 

@@ -79,6 +79,8 @@ export default function CommunityScreen() {
   const [loadingFull, setLoadingFull] = useState(false);
   const [savedPosts, setSavedPosts] = useState<PostItem[] | null>(null);
   const [loadingSaved, setLoadingSaved] = useState(false);
+  const [myPosts, setMyPosts] = useState<PostItem[] | null>(null);
+  const [loadingMy, setLoadingMy] = useState(false);
   const [systemTopLocations, setSystemTopLocations] = useState<StoryTopic[]>([]);
 
   useEffect(() => {
@@ -297,6 +299,21 @@ export default function CommunityScreen() {
     }
   }, [savedPosts, initMeta]);
 
+  const loadMyPosts = useCallback(async (force = false) => {
+    if (myPosts && !force) return;
+    setLoadingMy(true);
+    try {
+      const list = await postApi.getMyPosts();
+      setMyPosts(list || []);
+      initMeta(list || []);
+    } catch (err: any) {
+      console.warn('Lỗi tải bài viết của tôi:', err?.message || err);
+      setMyPosts([]);
+    } finally {
+      setLoadingMy(false);
+    }
+  }, [myPosts, initMeta]);
+
   // ── Bootstrap ─────────────────────────────────────────────
   useEffect(() => {
     loadInitial();
@@ -364,13 +381,19 @@ export default function CommunityScreen() {
       else setSavedPosts([]);
       return;
     }
+    if (scope === 'mine') {
+      if (session) loadMyPosts();
+      else setMyPosts([]);
+      return;
+    }
     if (clientFiltering) loadFullPosts();
-  }, [scope, clientFiltering, session, loadSavedPosts, loadFullPosts]);
+  }, [scope, clientFiltering, session, loadSavedPosts, loadMyPosts, loadFullPosts]);
 
   // ── Danh sách hiển thị ────────────────────────────────────
   const displayPosts = useMemo(() => {
     let base: PostItem[];
     if (scope === 'saved') base = savedPosts || [];
+    else if (scope === 'mine') base = myPosts || [];
     else if (clientFiltering) base = fullPosts ?? pagedPosts;
     else base = pagedPosts;
 
@@ -384,9 +407,9 @@ export default function CommunityScreen() {
       currentUserId: session?.id ?? null,
     });
     return hiddenIds.size ? filtered.filter((p) => !hiddenIds.has(p.id)) : filtered;
-  }, [scope, clientFiltering, savedPosts, fullPosts, pagedPosts, topic, hashtag, deferredSearch, sort, followingIds, session?.id, hiddenIds]);
+  }, [scope, clientFiltering, savedPosts, myPosts, fullPosts, pagedPosts, topic, hashtag, deferredSearch, sort, followingIds, session?.id, hiddenIds]);
 
-  const listBusy = loading || (scope === 'saved' && loadingSaved);
+  const listBusy = loading || (scope === 'saved' && loadingSaved) || (scope === 'mine' && loadingMy);
 
   // ── Hành động ─────────────────────────────────────────────
   const requireLogin = (action: string) => {
@@ -751,8 +774,10 @@ export default function CommunityScreen() {
     setRefreshing(true);
     setFullPosts(null);
     setSavedPosts(null);
+    setMyPosts(null);
     loadFollowingIds();
     if (scope === 'saved') loadSavedPosts(true).finally(() => setRefreshing(false));
+    else if (scope === 'mine') loadMyPosts(true).finally(() => setRefreshing(false));
     else if (clientFiltering) loadFullPosts(true).finally(() => setRefreshing(false));
     else loadInitial();
   };
@@ -1073,9 +1098,11 @@ export default function CommunityScreen() {
             setEditingPost(null);
             setFullPosts(null);
             setSavedPosts(null);
+            setMyPosts(null);
             setScope(post?.status === 'PENDING_REVIEW' ? 'mine' : 'all');
             resetFilters();
             if (post?.status === 'PENDING_REVIEW') {
+              loadMyPosts(true);
               const isDebt = (post.category && post.category.includes('Đòi nợ')) || (post.aiFlagReason && post.aiFlagReason.toLowerCase().includes('đòi nợ'));
               const isOffTopic = (post.category && post.category.includes('Lạc đề')) || (post.aiFlagReason && post.aiFlagReason.toLowerCase().includes('du lịch'));
               showToast({

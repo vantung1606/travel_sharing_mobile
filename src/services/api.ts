@@ -713,6 +713,15 @@ export const postApi = {
     return res.data.data;
   },
 
+  async getMyPosts(): Promise<PostItem[]> {
+    const res = await apiClient.get<ApiResponse<PostItem[]>>('/posts/my');
+    if (!res.data.success || !Array.isArray(res.data.data)) {
+      throw new Error(res.data.message || 'Không thể tải bài viết của tôi.');
+    }
+    const items = res.data.data || [];
+    return items.map(normalizePost);
+  },
+
   async getBookmarkedPosts(): Promise<PostItem[]> {
     const res = await apiClient.get<ApiResponse<PostItem[]>>('/posts/bookmarked');
     if (!res.data.success || !Array.isArray(res.data.data)) {

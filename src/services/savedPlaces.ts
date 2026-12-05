@@ -82,6 +82,7 @@ export const savedPlaces = {
     return [...ids];
   },
   toggle(id: number): Promise<boolean> { return mutate(id); },
+  async add(id: number): Promise<void> { await mutate(id, true); },
   async remove(id: number): Promise<void> { await mutate(id, false); },
   subscribe(listener: Listener): () => void {
     listeners.add(listener);

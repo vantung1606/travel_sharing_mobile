@@ -432,9 +432,14 @@ export default function CommunityScreen() {
         setLikedPosts((prev) => ({ ...prev, [postId]: res.isLiked }));
         setLikesCount((prev) => ({ ...prev, [postId]: res.likeCount }));
       }
-    } catch {
+    } catch (err: any) {
       setLikedPosts((prev) => ({ ...prev, [postId]: isLiked }));
       setLikesCount((prev) => ({ ...prev, [postId]: Math.max(0, (prev[postId] || 0) + (isLiked ? 1 : -1)) }));
+      showToast({
+        kind: 'error',
+        title: 'Thao tác thất bại',
+        message: err?.response?.data?.message || 'Không thể cập nhật lượt thích lúc này.',
+      });
     }
   };
 
@@ -482,12 +487,17 @@ export default function CommunityScreen() {
         else next.delete(Number(authorId));
         return next;
       });
-    } catch {
+    } catch (err: any) {
       setFollowingIds((prev) => {
         const next = new Set(prev);
         if (isFollowing) next.add(Number(authorId));
         else next.delete(Number(authorId));
         return next;
+      });
+      showToast({
+        kind: 'error',
+        title: 'Theo dõi thất bại',
+        message: err?.response?.data?.message || 'Không thể cập nhật trạng thái theo dõi.',
       });
     } finally {
       setFollowLoadingIds((prev) => {
@@ -599,6 +609,7 @@ export default function CommunityScreen() {
     setPagedPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, ...patch } : p)));
     setFullPosts((prev) => (prev ? prev.map((p) => (p.id === postId ? { ...p, ...patch } : p)) : prev));
     setSavedPosts((prev) => (prev ? prev.map((p) => (p.id === postId ? { ...p, ...patch } : p)) : prev));
+    setMyPosts((prev) => (prev ? prev.map((p) => (p.id === postId ? { ...p, ...patch } : p)) : prev));
     setDetailPost((prev) => (prev && prev.id === postId ? { ...prev, ...patch } : prev));
   };
 
@@ -616,6 +627,7 @@ export default function CommunityScreen() {
       setPagedPosts((prev) => prev.filter((p) => p.id !== post.id));
       setFullPosts((prev) => (prev ? prev.filter((p) => p.id !== post.id) : prev));
       setSavedPosts((prev) => (prev ? prev.filter((p) => p.id !== post.id) : prev));
+      setMyPosts((prev) => (prev ? prev.filter((p) => p.id !== post.id) : prev));
       setDetailPost((prev) => (prev && prev.id === post.id ? null : prev));
       showToast({
         kind: 'success',

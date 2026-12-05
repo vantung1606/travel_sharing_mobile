@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { WF_COLORS } from '@/constants/Colors';
 import { userApi } from '@/src/services/api';
+import { showToast } from '@/components/Toast';
 
 export interface FollowModalProps {
   visible: boolean;
@@ -88,8 +89,12 @@ export function FollowModal({
       );
 
       onFollowChange?.();
-    } catch (e) {
-      console.warn('Toggle follow error:', e);
+    } catch (e: any) {
+      showToast({
+        kind: 'error',
+        title: 'Theo dõi thất bại',
+        message: e?.response?.data?.message || e?.message || 'Không thể cập nhật trạng thái theo dõi.',
+      });
     } finally {
       setTogglingId(null);
     }

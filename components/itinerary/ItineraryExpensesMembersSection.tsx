@@ -58,8 +58,12 @@ export function ItineraryExpensesMembersSection({
         name: detail?.creatorName || detail?.authorName || '',
         email: detail?.creatorEmail || '',
       });
-    } catch {
-      // ignore
+    } catch (e: any) {
+      showToast({
+        kind: 'error',
+        title: 'Không thể tải dữ liệu',
+        message: e?.response?.data?.message || 'Vui lòng thử lại sau.',
+      });
     } finally {
       setLoading(false);
     }
@@ -188,8 +192,8 @@ export function ItineraryExpensesMembersSection({
 
   const handleAddExpense = async () => {
     const num = Number(expAmount.replace(/\D/g, ''));
-    if (!num || num <= 0) {
-      showToast({ kind: 'error', title: 'Thiếu số tiền', message: 'Vui lòng nhập số tiền hợp lệ.' });
+    if (!num || num <= 0 || num > 9999999999) {
+      showToast({ kind: 'error', title: 'Số tiền không hợp lệ', message: 'Vui lòng nhập số tiền hợp lệ (tối đa 9.999.999.999đ).' });
       return;
     }
     setSubmittingExp(true);

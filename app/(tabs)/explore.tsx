@@ -398,8 +398,14 @@ export default function ExploreScreen() {
     let timeSlotLabel = 'Buổi sáng (08:30)';
 
     if (planTimeSlot === 'custom') {
-      finalStartTime = `${planCustomTime}:00`;
-      timeSlotLabel = `${planCustomTime}`;
+      const tm = planCustomTime.trim().match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
+      if (!tm) {
+        showToast({ kind: 'error', title: 'Giờ chưa hợp lệ', message: 'Vui lòng nhập giờ theo định dạng HH:mm (ví dụ 09:30).' });
+        return;
+      }
+      const normalized = `${tm[1].padStart(2, '0')}:${tm[2]}`;
+      finalStartTime = `${normalized}:00`;
+      timeSlotLabel = normalized;
     } else if (planTimeSlot === 'afternoon') {
       finalStartTime = '14:00:00';
       timeSlotLabel = 'Buổi chiều (14:00)';

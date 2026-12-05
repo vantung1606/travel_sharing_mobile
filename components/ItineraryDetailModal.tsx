@@ -75,7 +75,8 @@ export function ItineraryDetailModal({
     if (!pickTargetStop || !selectedTargetTripId || addingToMyTrip) return;
     setAddingToMyTrip(true);
     try {
-      const cleanTime = /^\d{2}:\d{2}$/.test(pickTargetTime.trim()) ? `${pickTargetTime.trim()}:00` : '08:30:00';
+      const tm = pickTargetTime.trim().match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
+      const cleanTime = tm ? `${tm[1].padStart(2, '0')}:${tm[2]}:00` : '08:30:00';
       await itineraryApi.addDetail(selectedTargetTripId, {
         placeId: pickTargetStop.placeId ?? undefined,
         locationName: pickTargetStop.locationName || 'Điểm dừng chân',

@@ -13,6 +13,7 @@ import {
   savedPlaceApi,
 } from '@/src/services/api';
 import { showToast } from '@/components/Toast';
+import { savedPlaces } from '@/src/services/savedPlaces';
 
 export interface AiAction {
   type: string;
@@ -39,9 +40,8 @@ function formatCurrency(val: any): string | null {
 
 function formatBackendTime(val?: string): string {
   if (!val) return '08:30:00';
-  const clean = String(val).trim();
-  if (/^\d{2}:\d{2}:\d{2}$/.test(clean)) return clean;
-  if (/^\d{2}:\d{2}$/.test(clean)) return `${clean}:00`;
+  const match = String(val).trim().match(/([01]?\d|2[0-3]):([0-5]\d)/);
+  if (match) return `${match[1].padStart(2, '0')}:${match[2]}:00`;
   return '08:30:00';
 }
 
@@ -419,12 +419,12 @@ export function AiRichMessageBubble({
         setDoneMap((prev) => ({ ...prev, [idx]: { label: 'Đã xóa điểm dừng' } }));
       } else if (type === 'SAVE_PLACE') {
         if (!payload.placeId) throw new Error('Thiếu mã địa điểm.');
-        await savedPlaceApi.addSavedPlace(Number(payload.placeId));
+        await savedPlaces.add(Number(payload.placeId));
         showToast({ kind: 'success', title: 'Đã lưu địa điểm vào danh sách yêu thích!' });
         setDoneMap((prev) => ({ ...prev, [idx]: { label: 'Đã lưu địa điểm' } }));
       } else if (type === 'UNSAVE_PLACE') {
         if (!payload.placeId) throw new Error('Thiếu mã địa điểm.');
-        await savedPlaceApi.removeSavedPlace(Number(payload.placeId));
+        await savedPlaces.remove(Number(payload.placeId));
         showToast({ kind: 'info', title: 'Đã bỏ lưu địa điểm' });
         setDoneMap((prev) => ({ ...prev, [idx]: { label: 'Đã bỏ lưu' } }));
       } else if (type === 'CLONE_ITINERARY') {

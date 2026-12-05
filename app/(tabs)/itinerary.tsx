@@ -109,6 +109,19 @@ function tripDayCount(start: string, end: string): number | null {
   return Math.round((last - first) / 86400000) + 1;
 }
 
+function normalizeLocalTime(rawTime: unknown, fallback = '08:00:00'): string {
+  const str = String(rawTime || '').trim();
+  const match = str.match(/(\d{1,2})\s*[:hH]\s*(\d{2})/);
+  if (match) {
+    const h = Number(match[1]);
+    const m = Number(match[2]);
+    if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`;
+    }
+  }
+  return fallback;
+}
+
 type ManualStop = { id: number; time: string; name: string; address: string; cost: string; note: string };
 type ManualDay = { title: string; stops: ManualStop[] };
 
@@ -483,7 +496,7 @@ export default function ItineraryScreen() {
       showToast({ kind: 'error', title: 'Ngân sách không hợp lệ', message: 'Vui lòng nhập số tiền dự kiến hợp lệ.' });
       return;
     }
-    if (manualSchedule.some(day => day.stops.some(stop => !stop.name.trim() || (stop.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(stop.time))))) {
+    if (manualSchedule.some(day => day.stops.some(stop => !stop.name.trim() || (stop.time && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(stop.time.trim()))))) {
       showToast({ kind: 'error', title: 'Điểm dừng chưa hợp lệ', message: 'Mỗi điểm dừng cần có tên và giờ theo định dạng HH:mm.' });
       return;
     }
@@ -494,7 +507,7 @@ export default function ItineraryScreen() {
         dayNumber: dayIndex + 1,
         dayTitle,
         visitOrder: stopIndex + 1,
-        startTime: `${stop.time || '08:30'}:00`,
+        startTime: normalizeLocalTime(stop.time, '08:30:00'),
         locationName: stop.name.trim(),
         locationAddress: stop.address.trim() || manualDest.trim(),
         estimatedCost: Number(stop.cost.replace(/\D/g, '')) || 0,
@@ -718,10 +731,12 @@ BẮT BUỘC TRẢ VỀ DUY NHẤT 1 ĐỐI TƯỢNG JSON HỢP LỆ (KHÔNG DÙ
               ? act.address.trim()
               : `${locName}, ${aiDest}, Việt Nam`;
 
+            const fallbackClock = idx === 0 ? '08:00:00' : idx === 1 ? '11:30:00' : idx === 2 ? '14:30:00' : '18:30:00';
             aiActivities.push({
               dayNumber: dNum,
+              dayTitle: dayObj.theme || dayObj.title || `Ngày ${dNum}`,
               visitOrder: idx + 1,
-              startTime: act.time || (idx === 0 ? '08:00' : idx === 1 ? '11:30' : idx === 2 ? '14:30' : '18:30'),
+              startTime: normalizeLocalTime(act.time, fallbackClock),
               locationName: locName,
               locationAddress: locAddr,
               category: act.category || (idx === 1 ? 'Ẩm thực' : idx === 3 ? 'Chill' : 'Tham quan'),

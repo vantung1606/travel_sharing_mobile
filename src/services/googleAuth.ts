@@ -11,7 +11,7 @@ const GOOGLE_CLIENT_ID =
 // Authorized Web Redirect URI configured on Google Cloud Console
 const GOOGLE_AUTHORIZED_WEB_REDIRECT_URI = 'http://localhost:5173';
 const GOOGLE_AUTHORIZED_NATIVE_REDIRECT_URI =
-  'https://travelsharingfrontend-production.up.railway.app';
+  'https://wayfare.up.railway.app';
 
 /**
  * Start Google Sign-In on Native & Web.

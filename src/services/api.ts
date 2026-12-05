@@ -10,7 +10,7 @@ export const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://travelsh
  * trong nút Share của app. Cấu hình bằng app.json extra / .env
  * (EXPO_PUBLIC_WEB_URL); chưa cấu hình thì chia sẻ bằng text thuần như trước.
  */
-export const WEB_ORIGIN = (process.env.EXPO_PUBLIC_WEB_URL || 'https://travelsharingfrontend-production.up.railway.app').replace(/\/$/, '');
+export const WEB_ORIGIN = (process.env.EXPO_PUBLIC_WEB_URL || 'https://wayfare.up.railway.app').replace(/\/$/, '');
 export const webPlaceUrl = (placeId: number) => (WEB_ORIGIN ? `${WEB_ORIGIN}/places/${placeId}` : '');
 export const webItineraryUrl = (itineraryId?: number) =>
   WEB_ORIGIN ? (itineraryId ? `${WEB_ORIGIN}/itineraries?id=${itineraryId}` : `${WEB_ORIGIN}/itineraries`) : '';

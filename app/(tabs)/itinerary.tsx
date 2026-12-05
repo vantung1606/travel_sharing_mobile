@@ -660,24 +660,48 @@ BẮT BUỘC TRẢ VỀ DUY NHẤT 1 ĐỐI TƯỢNG JSON HỢP LỆ (KHÔNG DÙ
         });
       }, 900);
 
-      const rawAiResponse = await aiService.generateText({ prompt: promptText });
+      const rawAiResponse = await aiService.generateText({
+        prompt: promptText,
+        maxTokens: 16384,
+        responseMimeType: 'application/json',
+      });
 
       if (progressTimer) clearInterval(progressTimer);
       setAiProgress(95);
       setAiCurrentStep('Hoàn tất phân tích! Đang tổng hợp dữ liệu lịch trình...');
 
-      let parsedData: any = {};
-      try {
-        const cleaned = typeof rawAiResponse === 'string'
-          ? rawAiResponse.replace(/```json/gi, '').replace(/```/g, '').trim()
-          : '';
-        const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
-        if (jsonMatch) {
-          parsedData = JSON.parse(jsonMatch[0]);
+      const parseAiJsonSafely = (rawText: string): any => {
+        if (typeof rawText !== 'string' || !rawText.trim()) return {};
+        const stripped = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
+        const startIdx = stripped.indexOf('{');
+        if (startIdx === -1) return {};
+        let candidate = stripped.slice(startIdx);
+        const endIdx = candidate.lastIndexOf('}');
+        if (endIdx !== -1) candidate = candidate.slice(0, endIdx + 1);
+        try {
+          return JSON.parse(candidate);
+        } catch {
+          const sanitized = candidate.replace(/,\s*([}\]])/g, '$1').replace(/[\u0000-\u0019]+/g, ' ');
+          try {
+            return JSON.parse(sanitized);
+          } catch {
+            const dayMatches = [...sanitized.matchAll(/"dayNumber"\s*:/g)];
+            for (let i = dayMatches.length - 1; i >= 1; i--) {
+              const cutPoint = sanitized.lastIndexOf('}', dayMatches[i].index);
+              if (cutPoint > 0) {
+                const recovered = sanitized.slice(0, cutPoint + 1).replace(/,\s*$/, '') + ']}';
+                try {
+                  const obj = JSON.parse(recovered);
+                  if (Array.isArray(obj.days) && obj.days.length > 0) return obj;
+                } catch {}
+              }
+            }
+            return {};
+          }
         }
-      } catch (parseErr) {
-        console.warn('JSON parse error from Gemini:', parseErr);
-      }
+      };
+
+      const parsedData: any = parseAiJsonSafely(rawAiResponse);
 
       const aiActivities: ItineraryDetailItem[] = [];
       if (parsedData.days && Array.isArray(parsedData.days) && parsedData.days.length > 0) {

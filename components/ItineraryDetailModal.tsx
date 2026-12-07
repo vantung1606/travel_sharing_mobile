@@ -19,6 +19,7 @@ import { ToastHost, showToast } from '@/components/Toast';
 import { itineraryApi, ItineraryItem, ItineraryDetailItem } from '@/src/services/api';
 import { authStorage } from '@/src/services/authStorage';
 import { getItineraryDayCount } from '@/src/utils/itinerary';
+import { findTimeConflict, suggestNextFreeTime } from '@/src/utils/itineraryTimeUtils';
 import { ItineraryExpensesMembersSection } from '@/components/itinerary/ItineraryExpensesMembersSection';
 
 function isValidDate(value: string): boolean {
@@ -344,6 +345,17 @@ export function ItineraryDetailModal({
 
     if (!fullItin?.id) return;
 
+    const stopConflict = findTimeConflict(fullItin.details, newStopDay, newStopTime.trim(), editingDetailId);
+    if (stopConflict) {
+      const nextFree = suggestNextFreeTime(fullItin.details, newStopDay, newStopTime.trim(), editingDetailId);
+      showToast({
+        kind: 'error',
+        title: 'Trùng khung giờ',
+        message: `Khung giờ ${stopConflict.hhmm} của Ngày ${newStopDay} đã có "${stopConflict.existingTitle}". Gợi ý: ${nextFree}.`,
+      });
+      return;
+    }
+
     try {
       setSubmittingStop(true);
       const costNum = parseFloat(newStopCost.replace(/,/g, '')) || 0;
@@ -437,6 +449,17 @@ export function ItineraryDetailModal({
       return;
     }
     if (!fullItin?.id) return;
+
+    const stopConflict = findTimeConflict(fullItin.details, newStopDay, newStopTime.trim(), editingDetailId);
+    if (stopConflict) {
+      const nextFree = suggestNextFreeTime(fullItin.details, newStopDay, newStopTime.trim(), editingDetailId);
+      showToast({
+        kind: 'error',
+        title: 'Trùng khung giờ',
+        message: `Khung giờ ${stopConflict.hhmm} của Ngày ${newStopDay} đã có "${stopConflict.existingTitle}". Gợi ý: ${nextFree}.`,
+      });
+      return;
+    }
     try {
       setSubmittingEdit(true);
       const normalizedBudget = editBudget.replace(/,/g, '').trim();
@@ -963,6 +986,23 @@ export function ItineraryDetailModal({
                   keyboardType="numbers-and-punctuation"
                   maxLength={5}
                 />
+                {(() => {
+                  const stopConflict = findTimeConflict(fullItin?.details, newStopDay, newStopTime, editingDetailId);
+                  if (!stopConflict) return null;
+                  const freeSlot = suggestNextFreeTime(fullItin?.details, newStopDay, newStopTime, editingDetailId);
+                  return (
+                    <View style={{ backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', borderRadius: 10, padding: 10, marginTop: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <Text style={{ flex: 1, fontSize: 12, color: '#92400E', fontWeight: '600' }}>
+                        Giờ {stopConflict.hhmm} đã có "{stopConflict.existingTitle}".
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() => setNewStopTime(freeSlot)}
+                        style={{ backgroundColor: '#D97706', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}>
+                        <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '700' }}>Đổi {freeSlot}</Text>
+                      </TouchableOpacity>
+                    </View>
+                  );
+                })()}
 
                 {/* Tên hoạt động / Địa điểm */}
                 <Text style={styles.fieldLabel}>Tên hoạt động / Điểm đến *</Text>

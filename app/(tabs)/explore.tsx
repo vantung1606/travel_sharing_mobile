@@ -33,6 +33,7 @@ import { authPrompt } from '@/src/services/authPrompt';
 import { authStorage } from '@/src/services/authStorage';
 import { chatSocket } from '@/src/services/chatSocket';
 import { itineraryApi, ItineraryItem, placeApi, PlaceItem } from '@/src/services/api';
+import { findTimeConflict, suggestNextFreeTime, normalizeHHMM } from '@/src/utils/itineraryTimeUtils';
 import { savedPlaces } from '@/src/services/savedPlaces';
 import { getItineraryDayCount } from '@/src/utils/itinerary';
 import { showToast } from '@/components/Toast';
@@ -415,6 +416,18 @@ export default function ExploreScreen() {
     } else {
       finalStartTime = '08:30:00';
       timeSlotLabel = 'Buổi sáng (08:30)';
+    }
+
+    const candidateHHMM = finalStartTime.slice(0, 5);
+    const conflict = findTimeConflict(selectedPlanTrip.details, selectedDayNumber, candidateHHMM);
+    if (conflict) {
+      const nextFree = suggestNextFreeTime(selectedPlanTrip.details, selectedDayNumber, candidateHHMM);
+      showToast({
+        kind: 'error',
+        title: 'Trùng khung giờ trong ngày',
+        message: `Khung giờ ${conflict.hhmm} của Ngày ${selectedDayNumber} đã có "${conflict.existingTitle}". Gợi ý chọn ${nextFree}.`,
+      });
+      return;
     }
 
     setSubmittingPlan(true);
@@ -1059,19 +1072,22 @@ export default function ExploreScreen() {
                 <Text style={styles.planSectionLabel}>2. Khung giờ dự kiến</Text>
                 <View style={styles.timeSlotGrid}>
                   {[
-                    { id: 'morning', label: '🌅 Buổi sáng', sub: '08:30 - 11:30' },
-                    { id: 'afternoon', label: '☀️ Buổi chiều', sub: '14:00 - 17:00' },
-                    { id: 'evening', label: '🌙 Buổi tối', sub: '18:30 - 21:00' },
-                    { id: 'custom', label: '⏱️ Giờ tự chọn', sub: 'Cụ thể' },
+                    { id: 'morning', label: '🌅 Buổi sáng', sub: '08:30 - 11:30', time: '08:30' },
+                    { id: 'afternoon', label: '☀️ Buổi chiều', sub: '14:00 - 17:00', time: '14:00' },
+                    { id: 'evening', label: '🌙 Buổi tối', sub: '18:30 - 21:00', time: '18:30' },
+                    { id: 'custom', label: '⏱️ Giờ tự chọn', sub: 'Cụ thể', time: null },
                   ].map((slot) => {
                     const isSelected = planTimeSlot === slot.id;
+                    const slotConflict = slot.time && selectedPlanTrip
+                      ? findTimeConflict(selectedPlanTrip.details, selectedDayNumber, slot.time)
+                      : null;
                     return (
                       <TouchableOpacity
                         key={slot.id}
                         style={[styles.timeSlotBtn, isSelected && styles.timeSlotBtnActive]}
                         onPress={() => setPlanTimeSlot(slot.id as any)}>
                         <Text style={[styles.timeSlotBtnLabel, isSelected && styles.timeSlotBtnLabelActive]}>
-                          {slot.label}
+                          {slot.label}{slotConflict ? ' (Đã có lịch)' : ''}
                         </Text>
                         <Text style={[styles.timeSlotBtnSub, isSelected && styles.timeSlotBtnSubActive]}>
                           {slot.sub}
@@ -1080,6 +1096,32 @@ export default function ExploreScreen() {
                     );
                   })}
                 </View>
+
+                {(() => {
+                  const activeHHMM = planTimeSlot === 'custom'
+                    ? normalizeHHMM(planCustomTime)
+                    : planTimeSlot === 'afternoon' ? '14:00' : planTimeSlot === 'evening' ? '18:30' : '08:30';
+                  const activeConflict = selectedPlanTrip && activeHHMM
+                    ? findTimeConflict(selectedPlanTrip.details, selectedDayNumber, activeHHMM)
+                    : null;
+                  if (!activeConflict) return null;
+                  const freeSlot = suggestNextFreeTime(selectedPlanTrip?.details, selectedDayNumber, activeHHMM || '08:30');
+                  return (
+                    <View style={{ backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', borderRadius: 10, padding: 10, marginTop: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <Text style={{ flex: 1, fontSize: 12, color: '#92400E', fontWeight: '600' }}>
+                        Khung giờ {activeConflict.hhmm} Ngày {selectedDayNumber} đã có "{activeConflict.existingTitle}".
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() => {
+                          setPlanTimeSlot('custom');
+                          setPlanCustomTime(freeSlot);
+                        }}
+                        style={{ backgroundColor: '#D97706', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}>
+                        <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '700' }}>Dùng {freeSlot}</Text>
+                      </TouchableOpacity>
+                    </View>
+                  );
+                })()}
 
                 {planTimeSlot === 'custom' && (
                   <View style={styles.customTimeRow}>

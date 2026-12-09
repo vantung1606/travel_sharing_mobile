@@ -161,7 +161,7 @@ export function PostCard({
             ) : isFriends ? (
               <>
                 <Text style={styles.metaDot}>·</Text>
-                <FontAwesome name="users" size={10} color="#9CA3AF" />
+                <FontAwesome name="users" size={10} color="#9CA3AF" accessibilityLabel="Bạn bè theo dõi lẫn nhau" />
               </>
             ) : (
               <>

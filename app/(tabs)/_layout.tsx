@@ -313,12 +313,20 @@ export default function TabLayout() {
 
   // Lắng nghe WebSocket STOMP thời gian thực cho tin nhắn, hộp thư và thông báo hệ thống
   useEffect(() => {
-    if (!currentUser) return;
+    if (!currentUser) {
+      try {
+        chatSocket.disconnect();
+      } catch {
+        // ignore
+      }
+      return;
+    }
     const rawId = (currentUser as any)?.id ?? (currentUser as any)?.userId;
     const userId = rawId != null ? Number(rawId) : undefined;
     const userEmail = (currentUser as any)?.email ?? undefined;
+    const token = (currentUser as any)?.token ?? undefined;
 
-    chatSocket.connect();
+    chatSocket.connect(undefined, token);
 
     // 1. Nhận cập nhật hộp thư Chat thời gian thực
     const unsubChat = chatSocket.subscribeToUserChat(userId, userEmail, (rawRoom) => {

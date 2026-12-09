@@ -64,6 +64,16 @@ export interface ApiResponse<T> {
   data: T;
 }
 
+export function unwrapList<T = unknown>(data: unknown): T[] {
+  if (Array.isArray(data)) return data as T[];
+  if (data && typeof data === 'object') {
+    const boxed = data as { items?: T[]; content?: T[] };
+    if (Array.isArray(boxed.items)) return boxed.items;
+    if (Array.isArray(boxed.content)) return boxed.content;
+  }
+  return [];
+}
+
 export interface UserAuthData {
   token: string;
   id: number;
@@ -216,6 +226,8 @@ export interface PostItem {
   /** Bài viết gốc khi đây là bài chia sẻ lại */
   sharedPostId?: number;
   sharedPost?: PostItem;
+  taggedUserIds?: number[];
+  taggedUsers?: Array<{ id: number; fullName?: string; handle?: string; avatar?: string }>;
 }
 
 export interface PostLikerItem {
@@ -268,6 +280,8 @@ export interface ItineraryItem {
   budget?: number;
   budgetTotal?: number;
   budgetPerPerson?: number;
+  participantCount?: number;
+  memberCount?: number;
   coverImageUrl?: string;
   coverImage?: string;
   isAiGenerated?: boolean;
@@ -620,6 +634,7 @@ export interface CreatePostPayload {
   itineraryId?: number;
   placeId?: number;
   sharedPostId?: number;
+  taggedUserIds?: number[];
 }
 
 export interface UserProfileItem {
@@ -667,9 +682,8 @@ export const postApi = {
   },
 
   async getCommunityPosts(params?: { category?: string; keyword?: string; placeId?: number }): Promise<PostItem[]> {
-    const res = await apiClient.get<ApiResponse<PostItem[]>>('/posts', { params });
-    const items = res.data.data || [];
-    return items.map(normalizePost);
+    const res = await apiClient.get<ApiResponse<PostItem[] | { items?: PostItem[]; content?: PostItem[] }>>('/posts', { params });
+    return unwrapList<PostItem>(res.data.data).map(normalizePost);
   },
 
   /**
@@ -678,11 +692,22 @@ export const postApi = {
    */
   async getCommunityPostsPaged(params: { page?: number; size?: number; category?: string; keyword?: string; placeId?: number } = {}): Promise<PagedResult<PostItem> | null> {
     try {
-      const res = await apiClient.get<ApiResponse<PagedResult<PostItem>>>('/posts', { params });
+      const res = await apiClient.get<ApiResponse<PagedResult<PostItem> | PostItem[]>>('/posts', { params });
       if (!res.data.data) return null;
+      const payload = res.data.data;
+      if (Array.isArray(payload)) {
+        return {
+          items: payload.map(normalizePost),
+          page: params.page ?? 0,
+          size: params.size ?? payload.length,
+          totalElements: payload.length,
+          totalPages: 1,
+          hasNext: false,
+        };
+      }
       return {
-        ...res.data.data,
-        items: (res.data.data.items || []).map(normalizePost),
+        ...payload,
+        items: unwrapList<PostItem>(payload).map(normalizePost),
       };
     } catch (err: any) {
       console.warn('API error fetching paged posts:', err?.message || err);
@@ -715,20 +740,18 @@ export const postApi = {
 
   async getMyPosts(): Promise<PostItem[]> {
     const res = await apiClient.get<ApiResponse<PostItem[]>>('/posts/my');
-    if (!res.data.success || !Array.isArray(res.data.data)) {
+    if (!res.data.success) {
       throw new Error(res.data.message || 'Không thể tải bài viết của tôi.');
     }
-    const items = res.data.data || [];
-    return items.map(normalizePost);
+    return unwrapList<PostItem>(res.data.data).map(normalizePost);
   },
 
   async getBookmarkedPosts(): Promise<PostItem[]> {
     const res = await apiClient.get<ApiResponse<PostItem[]>>('/posts/bookmarked');
-    if (!res.data.success || !Array.isArray(res.data.data)) {
+    if (!res.data.success) {
       throw new Error(res.data.message || 'Không thể tải bài viết đã lưu.');
     }
-    const items = res.data.data || [];
-    return items.map(normalizePost);
+    return unwrapList<PostItem>(res.data.data).map(normalizePost);
   },
 
   async getComments(postId: number): Promise<CommentItem[]> {
@@ -980,13 +1003,13 @@ export interface ReorderDetailPayload {
 // ─── ITINERARIES API ───────────────────────────────────────
 export const itineraryApi = {
   async getMyItineraries(): Promise<ItineraryItem[]> {
-    const res = await apiClient.get<ApiResponse<ItineraryItem[]>>('/itineraries');
-    return res.data.data || [];
+    const res = await apiClient.get<ApiResponse<ItineraryItem[] | { items?: ItineraryItem[] }>>('/itineraries');
+    return unwrapList<ItineraryItem>(res.data.data);
   },
 
   async getAllItineraries(): Promise<ItineraryItem[]> {
-    const res = await apiClient.get<ApiResponse<ItineraryItem[]>>('/itineraries/all');
-    return res.data.data || [];
+    const res = await apiClient.get<ApiResponse<ItineraryItem[] | { items?: ItineraryItem[] }>>('/itineraries/all');
+    return unwrapList<ItineraryItem>(res.data.data);
   },
 
   async getItineraryById(id: number): Promise<ItineraryItem> {
@@ -1178,6 +1201,7 @@ export interface ChatMessage {
   isFailed?: boolean;
   /** Câu trả lời do trợ lý tạo trên máy, chưa được lưu ở backend. */
   isLocal?: boolean;
+  clientMessageId?: string;
   itineraryData?: any;
 }
 
@@ -1272,12 +1296,13 @@ const mapChatMessage = (raw: any): ChatMessage => ({
   time: raw?.time,
   isMe: typeof raw?.isMe === 'boolean' ? raw.isMe : undefined,
   isRead: typeof raw?.isRead === 'boolean' ? raw.isRead : undefined,
+  clientMessageId: raw?.clientMessageId,
 });
 
 export const chatApi = {
   async getRooms(): Promise<ChatRoom[]> {
-    const res = await apiClient.get<ApiResponse<any[]>>('/chat/rooms');
-    return (res.data.data || []).map(mapChatRoom);
+    const res = await apiClient.get<ApiResponse<any[] | { items?: any[] }>>('/chat/rooms');
+    return unwrapList(res.data.data).map(mapChatRoom);
   },
 
   async getUnreadCount(): Promise<number> {
@@ -1290,8 +1315,8 @@ export const chatApi = {
   },
 
   async getRoomMessages(roomId: number | string): Promise<ChatMessage[]> {
-    const res = await apiClient.get<ApiResponse<any[]>>(`/chat/rooms/${roomId}/messages`);
-    return (res.data.data || []).map(mapChatMessage);
+    const res = await apiClient.get<ApiResponse<any[] | { items?: any[] }>>(`/chat/rooms/${roomId}/messages`);
+    return unwrapList(res.data.data).map(mapChatMessage);
   },
 
   async markRoomAsRead(roomId: number | string): Promise<void> {
@@ -1305,11 +1330,13 @@ export const chatApi = {
   async sendMessage(
     roomId: number | string,
     content: string,
-    messageType: ChatMessageType = 'TEXT'
+    messageType: ChatMessageType = 'TEXT',
+    clientMessageId?: string
   ): Promise<ChatMessage> {
     const res = await apiClient.post<ApiResponse<any>>(`/chat/rooms/${roomId}/messages`, {
       content,
       messageType,
+      ...(clientMessageId ? { clientMessageId } : {}),
     });
     return mapChatMessage(res.data.data);
   },

@@ -1,5 +1,6 @@
 import { Client, IMessage, StompSubscription } from '@stomp/stompjs';
 import { API_BASE_URL } from './api';
+import { authStorage } from './authStorage';
 
 type RoomMessageHandler = (message: any) => void;
 
@@ -38,10 +39,29 @@ class ChatSocketService {
   private lastUserId: number | string | undefined = undefined;
   private lastUserEmail: string | undefined = undefined;
 
-  connect(onConnected?: () => void): void {
+  private authToken: string | null = null;
+
+  private async applyFreshTokenOrDisconnect(): Promise<string | null> {
+    const fresh = await authStorage.getToken();
+    if (!fresh) {
+      this.disconnect();
+      return null;
+    }
+    this.authToken = fresh;
+    return fresh;
+  }
+
+  connect(onConnected?: () => void, token?: string | null): void {
     if (this.client && this.client.active) {
-      if (this.isConnected && onConnected) onConnected();
-      return;
+      if (token && this.authToken && this.authToken !== token) {
+        this.disconnect();
+      } else {
+        if (this.isConnected && onConnected) onConnected();
+        return;
+      }
+    }
+    if (token) {
+      this.authToken = token;
     }
 
     const wsUrl = buildWsUrl();
@@ -49,6 +69,16 @@ class ChatSocketService {
 
     this.client = new Client({
       brokerURL: wsUrl,
+      connectHeaders: this.authToken ? { Authorization: `Bearer ${this.authToken}` } : {},
+      beforeConnect: async () => {
+        const fresh = await this.applyFreshTokenOrDisconnect();
+        if (!fresh) {
+          throw new Error('Missing auth token');
+        }
+        if (this.client) {
+          this.client.connectHeaders = { Authorization: `Bearer ${fresh}` };
+        }
+      },
       reconnectDelay: 3000,
       connectionTimeout: 10000,
       heartbeatIncoming: 10000,
@@ -619,6 +649,7 @@ class ChatSocketService {
       this.client = null;
     }
     this.isConnected = false;
+    this.authToken = null;
   }
 
   get connected(): boolean {

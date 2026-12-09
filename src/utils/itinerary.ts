@@ -52,7 +52,7 @@ export function getItineraryDayCount(itinerary?: ItineraryDaySource | null): num
 
 export function formatItineraryDuration(dayCount: number): string {
   const days = Math.max(1, Math.round(dayCount));
-  return `${days}N${Math.max(1, days - 1)}Đ`;
+  return `${days}N${Math.max(0, days - 1)}Đ`;
 }
 
 export type ItineraryComputedStatus = 'upcoming' | 'ongoing' | 'completed' | 'cancelled';

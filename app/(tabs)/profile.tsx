@@ -455,6 +455,11 @@ export default function ProfileScreen() {
     });
     if (!confirmed) return;
 
+    try {
+      chatSocket.disconnect();
+    } catch {
+      // ignore
+    }
     await authApi.logout();
     showToast({
       kind: 'info',

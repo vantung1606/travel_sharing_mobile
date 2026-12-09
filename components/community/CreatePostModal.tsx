@@ -278,6 +278,9 @@ export function CreatePostModal({ visible, editingPost, initialPlaceId, onClose,
         return;
       }
 
+      const taggedUserIds = (editingPost?.taggedUserIds || [])
+        .map((id: number) => Number(id))
+        .filter((id: number) => Number.isFinite(id) && id > 0);
       const payload = {
         title: title.trim(),
         content: content.trim(),
@@ -289,6 +292,7 @@ export function CreatePostModal({ visible, editingPost, initialPlaceId, onClose,
         commentLocked,
         itineraryId: itineraryId ?? undefined,
         placeId: placeId ?? undefined,
+        ...(taggedUserIds.length ? { taggedUserIds } : {}),
       };
       const result = isEdit && editingPost
         ? await postApi.updatePost(editingPost.id, payload)

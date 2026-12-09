@@ -150,7 +150,7 @@ export function SharePostModal({
 
   const visibilityInfo = {
     PUBLIC: { label: 'Công khai', icon: 'globe' as const },
-    FRIENDS: { label: 'Bạn bè', icon: 'users' as const },
+    FRIENDS: { label: 'Bạn bè (theo dõi lẫn nhau)', icon: 'users' as const },
     PRIVATE: { label: 'Chỉ mình tôi', icon: 'lock' as const },
   }[visibility];
 

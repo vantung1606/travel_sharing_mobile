@@ -235,6 +235,7 @@ function normalizeIncomingMessage(raw: any, myId: number | null, myEmail?: strin
       typeof raw?.isMe === 'boolean'
         ? raw.isMe
         : isMatchId || isMatchEmail,
+    clientMessageId: raw?.clientMessageId,
   };
 }
 
@@ -247,13 +248,10 @@ function mergeIncomingMessage(prev: ChatMessage[], incoming: ChatMessage): ChatM
   }
 
   if (incoming.isMe) {
-    const tempIndex = prev.findIndex(
-      (m) =>
-        m.isMe &&
-        m.isPending &&
-        m.content === incoming.content &&
-        (m.messageType || 'TEXT') === (incoming.messageType || 'TEXT')
-    );
+    const incomingClientId = incoming.clientMessageId ? String(incoming.clientMessageId) : '';
+    const tempIndex = incomingClientId
+      ? prev.findIndex((m) => String(m.clientMessageId || m.id) === incomingClientId)
+      : -1;
     if (tempIndex !== -1) {
       const next = [...prev];
       next[tempIndex] = { ...incoming, isPending: false, isFailed: false };
@@ -270,12 +268,9 @@ function mergeFetchedMessages(prev: ChatMessage[], fresh: ChatMessage[]): ChatMe
   const keepPending = prev.filter((m) => {
     if (!m.isPending && !m.isFailed) return false;
     if (m.id != null && freshKeys.includes(String(m.id))) return false;
-    // Tin đã được server lưu nhưng phản hồi REST chưa kịp về
-    return !fresh.some(
-      (f) =>
-        f.content === m.content &&
-        (f.messageType || 'TEXT') === (m.messageType || 'TEXT')
-    );
+    const clientId = m.clientMessageId ? String(m.clientMessageId) : '';
+    if (!clientId) return true;
+    return !fresh.some((f) => String(f.clientMessageId || '') === clientId);
   });
 
   const keepLocal = prev.filter(
@@ -1234,6 +1229,7 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
         time: formatClock(new Date()),
         isMe: true,
         isPending: true,
+        clientMessageId: tempId,
       };
 
       if (typingDebounceTimerRef.current) {
@@ -1268,7 +1264,7 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
           payload = uploadedUrl;
         }
 
-        const saved = await chatApi.sendMessage(room.id, payload, messageType);
+        const saved = await chatApi.sendMessage(room.id, payload, messageType, tempId);
         const normalizedSaved = normalizeIncomingMessage(saved, currentUserIdRef.current, currentUserEmailRef.current);
 
         setMessages((prev) => {

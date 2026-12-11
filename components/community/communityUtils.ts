@@ -28,10 +28,10 @@ export type FeedScope = 'all' | 'following' | 'saved' | 'mine';
 export type PostSortKey = 'newest' | 'popular' | 'has_itinerary';
 
 export const FEED_SCOPES: { key: FeedScope; label: string; icon: string }[] = [
-  { key: 'all', label: 'Dành cho bạn', icon: 'compass' },
-  { key: 'following', label: 'Đang theo dõi', icon: 'user-o' },
+  { key: 'all', label: 'Khám phá', icon: 'compass' },
+  { key: 'following', label: 'Theo dõi', icon: 'user-o' },
   { key: 'saved', label: 'Đã lưu', icon: 'bookmark-o' },
-  { key: 'mine', label: 'Bài của tôi', icon: 'file-text-o' },
+  { key: 'mine', label: 'Của tôi', icon: 'file-text-o' },
 ];
 
 export const SORT_OPTIONS: { key: PostSortKey; label: string; hint: string }[] = [

@@ -87,11 +87,23 @@ export function PostCard({
   const isPrivate = visibilityUpper === 'PRIVATE';
   const isFriends = visibilityUpper === 'FRIENDS';
   const isPending = post.status === 'PENDING_REVIEW';
-  const content = post.content || '';
+  const itineraryTitle = post.itineraryTitle || post.sharedPost?.itineraryTitle || '';
+  const rawContent = post.content || '';
+  const stubShare = Boolean(
+    itineraryTitle &&
+      /^chia sẻ lịch trình:\s*/i.test(rawContent.trim()) &&
+      rawContent.trim().replace(/^chia sẻ lịch trình:\s*/i, '').toLowerCase() === itineraryTitle.trim().toLowerCase()
+  );
+  const content = stubShare ? '' : rawContent;
   const canTruncate = content.length > READ_MORE_THRESHOLD;
   const shownContent = canTruncate && !expanded ? `${content.slice(0, READ_MORE_THRESHOLD).trimEnd()}...` : content;
-  const authorTier = getUserTier({ tier: post.authorTier, role: post.authorRole });
+  const authorTier = getUserTier({ tier: post.authorTier, authorTier: post.authorTier });
   const locationText = post.locationTag || post.locationName;
+  const showTitle = Boolean(
+    post.title &&
+      post.title.trim() &&
+      post.title.trim().toLowerCase() !== itineraryTitle.trim().toLowerCase()
+  );
 
   return (
     <View style={styles.card}>
@@ -197,7 +209,7 @@ export function PostCard({
       {/* ── 2. Nội dung văn bản (Tiêu đề & Chữ) ── */}
       <View style={styles.bodyBlock}>
         <TouchableOpacity activeOpacity={0.92} onPress={onOpenDetail} accessibilityRole="button">
-          {post.title ? (
+          {showTitle ? (
             <Text style={styles.postTitle} numberOfLines={2}>
               {post.title}
             </Text>
@@ -207,7 +219,7 @@ export function PostCard({
             <RichPostText
               content={shownContent}
               style={
-                (!post.title || post.title.trim().length === 0) && content.length <= 120
+                !showTitle && content.length <= 120
                   ? styles.shortContent
                   : styles.content
               }

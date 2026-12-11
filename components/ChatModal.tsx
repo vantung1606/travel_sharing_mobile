@@ -11,8 +11,6 @@ import {
   Dimensions,
   FlatList,
   Image,
-  Keyboard,
-  KeyboardAvoidingView,
   Linking,
   Modal,
   Platform,
@@ -43,6 +41,7 @@ import {
 import { authStorage } from '@/src/services/authStorage';
 import { aiService } from '@/src/services/aiService';
 import { parseVietnamDate } from '@/src/utils/dateUtils';
+import { useModalKeyboardLift } from '@/src/hooks/useModalKeyboardLift';
 import { chatSocket, chatUiState } from '@/src/services/chatSocket';
 import { getItineraryDayCount } from '@/src/utils/itinerary';
 import { resolveAppRoute } from '@/src/utils/appRoutes';
@@ -487,8 +486,7 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
 
   const [inputText, setInputText] = useState('');
   const [inputHeight, setInputHeight] = useState(40);
-  const [androidKeyboardOverlap, setAndroidKeyboardOverlap] = useState(0);
-  const threadContainerRef = useRef<any>(null);
+  const keyboardLift = useModalKeyboardLift(visible && Boolean(activeRoom));
   const router = useRouter();
   const [sending, setSending] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -604,33 +602,11 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
 
   useEffect(() => stopRoomRealtime, [stopRoomRealtime]);
 
-  // Đo chính xác phần bàn phím thực sự che lên khung chat trên Android (tránh bay lên trời hoặc bị che)
   useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    const showSub = Keyboard.addListener('keyboardDidShow', (e) => {
-      const keyboardTop = e?.endCoordinates?.screenY;
-      if (typeof keyboardTop === 'number' && threadContainerRef.current?.measureInWindow) {
-        threadContainerRef.current.measureInWindow((_x: number, y: number, _w: number, h: number) => {
-          const overlap = Math.max(0, y + h - keyboardTop);
-          setAndroidKeyboardOverlap(overlap);
-          setTimeout(() => {
-            listRef.current?.scrollToEnd({ animated: true });
-          }, 120);
-        });
-      } else {
-        setTimeout(() => {
-          listRef.current?.scrollToEnd({ animated: true });
-        }, 120);
-      }
-    });
-    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
-      setAndroidKeyboardOverlap(0);
-    });
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
+    if (keyboardLift <= 0) return;
+    const t = setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
+    return () => clearTimeout(t);
+  }, [keyboardLift]);
 
   // ── Scrolling ─────────────────────────────────────────────
   const scrollToBottom = useCallback((animated = true) => {
@@ -2288,16 +2264,7 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
           </View>
         ) : (
           /* ── Thread ─────────────────────────────────────── */
-          <KeyboardAvoidingView
-            ref={threadContainerRef as any}
-            style={[
-              styles.threadScreen,
-              Platform.OS === 'android' && androidKeyboardOverlap > 0 && {
-                paddingBottom: androidKeyboardOverlap,
-              },
-            ]}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
+          <View style={[styles.threadScreen, { paddingBottom: keyboardLift }]}>
             <View style={styles.threadBody}>
               {loadingMessages ? (
                 <MessagesSkeleton />
@@ -2426,7 +2393,7 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
             <View
               style={[
                 styles.inputBar,
-                { paddingBottom: Math.max(insets.bottom, 10) },
+                { paddingBottom: keyboardLift > 0 ? 8 : Math.max(insets.bottom, 10) },
               ]}>
               <TouchableOpacity
                 activeOpacity={0.8}
@@ -2507,7 +2474,7 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
                 )}
               </TouchableOpacity>
             </View>
-          </KeyboardAvoidingView>
+          </View>
         )}
 
         {/* New chat sheet */}

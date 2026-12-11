@@ -53,7 +53,7 @@ export function CreatePostModal({ visible, editingPost, initialPlaceId, onClose,
   const [isProposingPlace, setIsProposingPlace] = useState(false);
   const [category, setCategory] = useState<string>('Ẩm thực & Check-in');
   const [videoUrl, setVideoUrl] = useState('');
-  const [visibility, setVisibility] = useState<'PUBLIC' | 'PRIVATE'>('PUBLIC');
+  const [visibility, setVisibility] = useState<'PUBLIC' | 'FRIENDS' | 'PRIVATE'>('PUBLIC');
   const [commentLocked, setCommentLocked] = useState(false);
   const [images, setImages] = useState<string[]>([]);
   const [itineraryId, setItineraryId] = useState<number | null>(null);
@@ -89,7 +89,10 @@ export function CreatePostModal({ visible, editingPost, initialPlaceId, onClose,
       setContent(editingPost.content || '');
       setCategory(editingPost.category || 'Ẩm thực & Check-in');
       setVideoUrl(editingPost.videoUrl || '');
-      setVisibility((editingPost.visibility || 'PUBLIC').toUpperCase() === 'PRIVATE' ? 'PRIVATE' : 'PUBLIC');
+      {
+        const vis = (editingPost.visibility || 'PUBLIC').toUpperCase();
+        setVisibility(vis === 'PRIVATE' || vis === 'FRIENDS' ? vis : 'PUBLIC');
+      }
       setCommentLocked(Boolean(editingPost.commentLocked));
       setImages(editingPost.images?.length ? editingPost.images : editingPost.imageUrl ? [editingPost.imageUrl] : []);
       setItineraryId(editingPost.itineraryId ?? null);
@@ -297,6 +300,13 @@ export function CreatePostModal({ visible, editingPost, initialPlaceId, onClose,
       const result = isEdit && editingPost
         ? await postApi.updatePost(editingPost.id, payload)
         : await postApi.createPost(payload);
+      if (!isEdit && String(result?.status || '').toUpperCase() === 'PENDING_REVIEW') {
+        showToast({
+          kind: 'info',
+          title: 'Đang chờ duyệt',
+          message: 'Bài viết đang chờ quản trị viên duyệt. Xem trong mục Của tôi.',
+        });
+      }
       onSubmitted(result);
     } catch (err: any) {
       showToast({
@@ -335,7 +345,11 @@ export function CreatePostModal({ visible, editingPost, initialPlaceId, onClose,
                 <View style={styles.visibilityLabelGroup}>
                   <Text style={styles.visibilityTitle}>Chế độ hiển thị</Text>
                   <Text style={styles.visibilitySubtitle}>
-                    {visibility === 'PUBLIC' ? 'Ai cũng có thể xem 🌐' : 'Chỉ lưu trong tài khoản 🔒'}
+                    {visibility === 'PUBLIC'
+                      ? 'Ai cũng có thể xem'
+                      : visibility === 'FRIENDS'
+                        ? 'Chỉ bạn bè (theo dõi lẫn nhau)'
+                        : 'Chỉ lưu trong tài khoản'}
                   </Text>
                 </View>
                 <View style={styles.visibilitySegmentedBar}>
@@ -355,6 +369,21 @@ export function CreatePostModal({ visible, editingPost, initialPlaceId, onClose,
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
+                    style={[styles.visibilityOption, visibility === 'FRIENDS' && styles.visibilityActive]}
+                    onPress={() => setVisibility('FRIENDS')}
+                    activeOpacity={0.8}>
+                    <FontAwesome
+                      name="users"
+                      size={11}
+                      color={visibility === 'FRIENDS' ? WF_PAPER.card : WF_PAPER.inkMuted}
+                    />
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.visibilityLabel, visibility === 'FRIENDS' && styles.visibilityLabelActive]}>
+                      Bạn bè
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
                     style={[styles.visibilityOption, visibility === 'PRIVATE' && styles.visibilityActive]}
                     onPress={() => setVisibility('PRIVATE')}
                     activeOpacity={0.8}>
@@ -366,7 +395,7 @@ export function CreatePostModal({ visible, editingPost, initialPlaceId, onClose,
                     <Text
                       numberOfLines={1}
                       style={[styles.visibilityLabel, visibility === 'PRIVATE' && styles.visibilityLabelActive]}>
-                      Chỉ mình tôi
+                      Riêng tư
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -786,10 +815,10 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
   },
   visibilityContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 7,
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: 8,
+    paddingVertical: 10,
     paddingHorizontal: 12,
     borderRadius: 8,
     backgroundColor: WF_PAPER.bg,
@@ -810,7 +839,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   visibilityLabelGroup: {
-    flex: 1,
+    flexShrink: 1,
     marginRight: 8,
   },
   visibilityTitle: {
@@ -835,12 +864,13 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   visibilityOption: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4.5,
-    paddingVertical: 5,
-    paddingHorizontal: 9,
+    gap: 4,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
     borderRadius: 4,
     backgroundColor: 'transparent',
   },

@@ -1,4 +1,3 @@
-import { shareInApp } from '@/src/services/inAppShare';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -23,6 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChangePasswordModal } from '@/components/ChangePasswordModal';
 import { confirmDialog } from '@/components/ConfirmDialog';
 import { FollowModal } from '@/components/FollowModal';
+import { ItineraryShareSheet } from '@/components/itinerary/ItineraryShareSheet';
 import { TripActionSheet } from '@/components/itinerary/TripActionSheet';
 import { TripCard } from '@/components/itinerary/TripCard';
 import { ItineraryDetailModal } from '@/components/ItineraryDetailModal';
@@ -154,6 +154,7 @@ export default function ProfileScreen() {
   const [itineraryDetailVisible, setItineraryDetailVisible] = useState<boolean>(false);
   const [actionSheetVisible, setActionSheetVisible] = useState<boolean>(false);
   const [actionSheetItem, setActionSheetItem] = useState<ItineraryItem | null>(null);
+  const [shareSheetItem, setShareSheetItem] = useState<ItineraryItem | null>(null);
 
   // Lightbox state
   const [lightboxPost, setLightboxPost] = useState<PostItem | null>(null);
@@ -219,6 +220,19 @@ export default function ProfileScreen() {
           if (requestVersion !== profileRequestVersion.current) return;
           if (live) {
             setProfileData(live);
+            const nextSession: UserSession = {
+              ...session,
+              tier: live.tier ?? session.tier,
+              xp: live.xp ?? live.totalXp ?? session.xp,
+              itinerariesCount: live.itinerariesCount ?? session.itinerariesCount,
+              postsCount: live.postsCount ?? session.postsCount,
+              followersCount: live.followersCount ?? session.followersCount,
+              avatarUrl: live.avatarUrl ?? session.avatarUrl,
+              fullName: live.fullName ?? session.fullName,
+              handle: live.handle ?? session.handle,
+            };
+            setUser(nextSession);
+            void authStorage.saveSession(nextSession);
           }
         } catch (pe) {
           if (requestVersion === profileRequestVersion.current) {
@@ -696,15 +710,16 @@ export default function ProfileScreen() {
   const activeFollowersCount = profileData?.followersCount ?? 0;
 
   const userTotalXP = calculateUserXP({
-    ...profileData,
+    xp: profileData?.xp ?? user?.xp,
+    totalXp: profileData?.totalXp ?? user?.totalXp,
     postsCount,
     itinerariesCount: itinsCount,
     followersCount: activeFollowersCount,
   });
 
   const currentTier: TierItem = getUserTier({
-    ...profileData,
-    tier: profileData?.tier,
+    tier: profileData?.tier ?? user?.tier,
+    xp: profileData?.xp ?? user?.xp,
     totalXp: userTotalXP,
   });
 
@@ -1278,14 +1293,8 @@ export default function ProfileScreen() {
             setItineraryDetailVisible(true);
           }
         }}
-        onShare={async () => {
-          if (actionSheetItem) {
-            try {
-              await ShareTrip(actionSheetItem);
-            } catch {
-              // Ignore
-            }
-          }
+        onShare={() => {
+          if (actionSheetItem) setShareSheetItem(actionSheetItem);
         }}
         onToggleVisibility={async () => {
           if (actionSheetItem) {
@@ -1574,6 +1583,12 @@ export default function ProfileScreen() {
       />
 
       {/* Post Detail Modal */}
+      <ItineraryShareSheet
+        visible={Boolean(shareSheetItem)}
+        itinerary={shareSheetItem}
+        onClose={() => setShareSheetItem(null)}
+      />
+
       <PostDetailModal
         visible={Boolean(detailPost)}
         post={detailPost}
@@ -1590,11 +1605,6 @@ export default function ProfileScreen() {
     </View>
   );
 }
-
-function ShareTrip(itin: ItineraryItem) {
-  shareInApp({ kind: 'itinerary', id: itin.id, title: itin.title });
-}
-
 
 const styles = StyleSheet.create({
   safeArea: {

@@ -3,11 +3,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Image,
-  Keyboard,
-  KeyboardAvoidingView,
   Linking,
   Modal,
-  Platform,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
@@ -33,6 +30,7 @@ import { ConfirmHost, confirmDialog } from '@/components/ConfirmDialog';
 import { ToastHost, showToast } from '@/components/Toast';
 import { postApi, CommentItem, PostItem } from '@/src/services/api';
 import { authStorage, UserSession } from '@/src/services/authStorage';
+import { useModalKeyboardLift } from '@/src/hooks/useModalKeyboardLift';
 import { chatSocket } from '@/src/services/chatSocket';
 import { RichPostText } from '@/components/community/RichTextToolbar';
 
@@ -99,27 +97,7 @@ export function PostDetailModal({
   const [submitting, setSubmitting] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [menuVisible, setMenuVisible] = useState(false);
-  const [androidKeyboardOverlap, setAndroidKeyboardOverlap] = useState(0);
-  const bodyContainerRef = useRef<any>(null);
-
-  useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    const showSub = Keyboard.addListener('keyboardDidShow', (e) => {
-      const keyboardTop = e?.endCoordinates?.screenY;
-      if (typeof keyboardTop === 'number' && bodyContainerRef.current?.measureInWindow) {
-        bodyContainerRef.current.measureInWindow((_x: number, y: number, _w: number, h: number) => {
-          setAndroidKeyboardOverlap(Math.max(0, y + h - keyboardTop));
-        });
-      }
-    });
-    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
-      setAndroidKeyboardOverlap(0);
-    });
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
+  const keyboardLift = useModalKeyboardLift(visible);
   const [reportVisible, setReportVisible] = useState(false);
   const [reportSubmitting, setReportSubmitting] = useState(false);
   const activePostId = useRef<number | null>(null);
@@ -421,16 +399,7 @@ export function PostDetailModal({
             </TouchableOpacity>
           </View>
 
-          <KeyboardAvoidingView
-            ref={bodyContainerRef as any}
-            style={[
-              { flex: 1 },
-              Platform.OS === 'android' && androidKeyboardOverlap > 0 && {
-                paddingBottom: androidKeyboardOverlap,
-              },
-            ]}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
+          <View style={{ flex: 1, paddingBottom: keyboardLift }}>
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
               {/* Author */}
               <View style={styles.authorRow}>
@@ -635,14 +604,14 @@ export function PostDetailModal({
 
             {/* Comment input or Locked Notice */}
             {post.commentLocked ? (
-              <View style={[styles.lockedBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+              <View style={[styles.lockedBar, { paddingBottom: keyboardLift > 0 ? 10 : Math.max(insets.bottom, 12) }]}>
                 <FontAwesome name="lock" size={14} color="#B45309" />
                 <Text style={styles.lockedText}>
                   Tác giả đã tắt tính năng bình luận cho bài viết này.
                 </Text>
               </View>
             ) : (
-              <View style={[styles.inputBar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+              <View style={[styles.inputBar, { paddingBottom: keyboardLift > 0 ? 8 : Math.max(insets.bottom, 10) }]}>
                 {replyTarget ? (
                   <View style={styles.replyHint}>
                     <Text style={styles.replyHintText} numberOfLines={1}>
@@ -676,7 +645,7 @@ export function PostDetailModal({
                 </View>
               </View>
             )}
-          </KeyboardAvoidingView>
+          </View>
 
         <ImageLightbox
           visible={lightboxIndex != null}

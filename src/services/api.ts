@@ -82,6 +82,10 @@ export interface UserAuthData {
   handle: string;
   avatar: string;
   tier: string;
+  xp?: number;
+  itinerariesCount?: number;
+  postsCount?: number;
+  followersCount?: number;
   roles: string[];
 }
 
@@ -212,6 +216,7 @@ export interface PostItem {
   itineraryBudget?: number;
   itineraryPlacesCount?: number;
   itineraryIsAi?: boolean;
+  itineraryCoverImageUrl?: string;
   /** Địa điểm check-in đính kèm */
   placeId?: number;
   placeName?: string;
@@ -261,6 +266,9 @@ export function normalizePost(post: PostItem): PostItem {
     videoUrl: post.videoUrl ? normalizeMediaUrl(post.videoUrl) : post.videoUrl,
     authorAvatar: post.authorAvatar ? normalizeMediaUrl(post.authorAvatar) : post.authorAvatar,
     placeCoverImageUrl: post.placeCoverImageUrl ? normalizeMediaUrl(post.placeCoverImageUrl) : post.placeCoverImageUrl,
+    itineraryCoverImageUrl: post.itineraryCoverImageUrl
+      ? normalizeMediaUrl(post.itineraryCoverImageUrl)
+      : post.itineraryCoverImageUrl,
     sharedPost: post.sharedPost ? normalizePost(post.sharedPost) : post.sharedPost,
   };
 }
@@ -664,6 +672,7 @@ export interface UserProfileItem {
   isFollowing?: boolean;
   posts?: PostItem[];
   itineraries?: ItineraryItem[];
+  xp?: number;
   totalXp?: number;
   roles?: string[];
 }

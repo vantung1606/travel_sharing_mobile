@@ -1,4 +1,3 @@
-import { shareInApp } from '@/src/services/inAppShare';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -22,6 +21,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandedLoading } from '@/components/BrandedLoading';
 import { confirmDialog } from '@/components/ConfirmDialog';
 import { CreateTripActionSheet } from '@/components/itinerary/CreateTripActionSheet';
+import { ItineraryShareSheet } from '@/components/itinerary/ItineraryShareSheet';
 import { TripActionSheet } from '@/components/itinerary/TripActionSheet';
 import { TripCard } from '@/components/itinerary/TripCard';
 import { ItineraryDetailModal } from '@/components/ItineraryDetailModal';
@@ -147,6 +147,7 @@ export default function ItineraryScreen() {
   // ─── MODAL DETAIL STATE ──────────────────────────────────
   const [detailModalVisible, setDetailModalVisible] = useState<boolean>(false);
   const [selectedItinerary, setSelectedItinerary] = useState<ItineraryItem | null>(null);
+  const [shareSheetItem, setShareSheetItem] = useState<ItineraryItem | null>(null);
 
   useEffect(() => {
     const id = Number(params.id || params.itineraryId);
@@ -351,7 +352,7 @@ export default function ItineraryScreen() {
   };
 
   const handleShareTrip = (itin: ItineraryItem) => {
-    shareInApp({ kind: 'itinerary', id: itin.id, title: itin.title });
+    setShareSheetItem(itin);
   };
 
   const handleDeleteTrip = async (itin: ItineraryItem) => {
@@ -1034,6 +1035,12 @@ BẮT BUỘC TRẢ VỀ DUY NHẤT 1 ĐỐI TƯỢNG JSON HỢP LỆ (KHÔNG DÙ
         itinerary={selectedItinerary}
         onItineraryUpdated={fetchItineraries}
         canEdit={true}
+      />
+
+      <ItineraryShareSheet
+        visible={Boolean(shareSheetItem)}
+        itinerary={shareSheetItem}
+        onClose={() => setShareSheetItem(null)}
       />
 
       {/* ─── MODAL WANDERAI TRIP GENERATOR ───────────────────── */}

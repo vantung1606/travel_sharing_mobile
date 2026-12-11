@@ -1,4 +1,3 @@
-import { shareInApp } from '@/src/services/inAppShare';
 import React, { useCallback, useState, useEffect, useMemo } from 'react';
 import {
   StyleSheet,
@@ -21,6 +20,7 @@ import { authStorage } from '@/src/services/authStorage';
 import { getItineraryDayCount } from '@/src/utils/itinerary';
 import { findTimeConflict, suggestNextFreeTime } from '@/src/utils/itineraryTimeUtils';
 import { ItineraryExpensesMembersSection } from '@/components/itinerary/ItineraryExpensesMembersSection';
+import { ItineraryShareSheet } from '@/components/itinerary/ItineraryShareSheet';
 
 function isValidDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -53,6 +53,7 @@ export function ItineraryDetailModal({
   const [pickTargetDay, setPickTargetDay] = useState<number>(1);
   const [pickTargetTime, setPickTargetTime] = useState<string>('08:30');
   const [addingToMyTrip, setAddingToMyTrip] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const handleOpenPickTargetTrip = async (detail: ItineraryDetailItem) => {
     setPickTargetStop(detail);
@@ -198,7 +199,7 @@ export function ItineraryDetailModal({
   const effectiveCanEdit = Boolean(canEdit && isOwner);
 
   const handleShareTrip = () => {
-    if (fullItin) shareInApp({ kind: 'itinerary', id: fullItin.id, title: fullItin.title });
+    if (fullItin) setShareOpen(true);
   };
 
   const detailsList: ItineraryDetailItem[] = fullItin?.details || [];
@@ -1392,6 +1393,11 @@ export function ItineraryDetailModal({
         {/* Thông báo & hộp xác nhận trong chính modal */}
         <ConfirmHost enabled={visible} />
         <ToastHost enabled={visible} />
+        <ItineraryShareSheet
+          visible={shareOpen}
+          itinerary={fullItin}
+          onClose={() => setShareOpen(false)}
+        />
       </SafeAreaView>
     </Modal>
   );

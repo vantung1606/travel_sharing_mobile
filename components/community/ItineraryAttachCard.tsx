@@ -1,6 +1,6 @@
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import React from 'react';
-import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Image, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 import { Text } from '@/components/Themed';
 import { WF_PAPER } from '@/constants/Colors';
@@ -20,7 +20,6 @@ function formatMoney(value?: number | null): string {
   return new Intl.NumberFormat('vi-VN').format(Math.round(value));
 }
 
-/** Thẻ lịch trình đính kèm — phong cách "boarding pass" giống bản web. */
 export function ItineraryAttachCard({ post, canClone = true, cloning, onView, onClone }: ItineraryAttachCardProps) {
   const itineraryId = post.itineraryId ?? post.sharedPost?.itineraryId;
   if (!itineraryId) return null;
@@ -31,6 +30,7 @@ export function ItineraryAttachCard({ post, canClone = true, cloning, onView, on
   const budget = post.itineraryBudget ?? post.sharedPost?.itineraryBudget;
   const places = post.itineraryPlacesCount ?? post.sharedPost?.itineraryPlacesCount;
   const isAi = post.itineraryIsAi ?? post.sharedPost?.itineraryIsAi;
+  const cover = post.itineraryCoverImageUrl || post.sharedPost?.itineraryCoverImageUrl;
 
   return (
     <TouchableOpacity
@@ -39,65 +39,64 @@ export function ItineraryAttachCard({ post, canClone = true, cloning, onView, on
       style={styles.card}
       accessibilityRole="button"
       accessibilityLabel={`Lịch trình: ${title}. Nhấn để xem chi tiết.`}>
-      <View style={styles.accent} />
+      {cover ? (
+        <Image source={{ uri: cover }} style={styles.cover} />
+      ) : (
+        <View style={styles.coverFallback}>
+          <FontAwesome name="map-o" size={16} color={WF_PAPER.clay} />
+        </View>
+      )}
       <View style={styles.body}>
-        <View style={styles.mainRow}>
-          <View style={styles.contentCol}>
-            <View style={styles.topRow}>
-              <View style={styles.pill}>
-                <FontAwesome name="map-o" size={10} color={WF_PAPER.clay} />
-                <Text style={styles.pillText}>Lịch trình</Text>
-              </View>
-              {duration ? (
-                <Text style={styles.durationBadge}>{duration}</Text>
-              ) : null}
-              {isAi ? (
-                <View style={styles.aiPill}>
-                  <Text style={styles.aiPillText}>AI tạo</Text>
-                </View>
-              ) : null}
+        <View style={styles.topRow}>
+          <View style={styles.pill}>
+            <FontAwesome name="map-o" size={10} color={WF_PAPER.clay} />
+            <Text style={styles.pillText}>Lịch trình</Text>
+          </View>
+          {duration ? <Text style={styles.durationBadge}>{duration}</Text> : null}
+          {isAi ? (
+            <View style={styles.aiPill}>
+              <Text style={styles.aiPillText}>AI tạo</Text>
             </View>
+          ) : null}
+        </View>
 
-            <Text style={styles.title} numberOfLines={1}>
-              {title}
-            </Text>
+        <Text style={styles.title} numberOfLines={1}>
+          {title}
+        </Text>
+        {destination ? (
+          <Text style={styles.destination} numberOfLines={1}>
+            {destination}
+          </Text>
+        ) : null}
 
-            <View style={styles.metaLine}>
-              {budget != null ? (
-                <Text style={styles.budgetText}>{formatMoney(budget)} đ</Text>
-              ) : null}
-              {places != null && places > 0 ? (
+        <View style={styles.metaLine}>
+          {budget != null ? <Text style={styles.budgetText}>{formatMoney(budget)} đ</Text> : null}
+          {places != null && places > 0 ? (
+            <>
+              {budget != null ? <Text style={styles.dot}>•</Text> : null}
+              <Text style={styles.subMetaText}>{places} điểm dừng</Text>
+            </>
+          ) : null}
+          {canClone ? (
+            <TouchableOpacity
+              style={[styles.miniCloneBtn, cloning && { opacity: 0.7 }]}
+              activeOpacity={0.8}
+              onPress={(e) => {
+                e.stopPropagation?.();
+                onClone?.();
+              }}
+              disabled={cloning}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
+              {cloning ? (
+                <ActivityIndicator size="small" color={WF_PAPER.clay} />
+              ) : (
                 <>
-                  <Text style={styles.dot}>•</Text>
-                  <Text style={styles.subMetaText}>{places} điểm dừng</Text>
+                  <FontAwesome name="copy" size={11} color={WF_PAPER.clay} />
+                  <Text style={styles.miniCloneText}>Chép</Text>
                 </>
-              ) : null}
-            </View>
-          </View>
-
-          <View style={styles.rightActions}>
-            {canClone ? (
-              <TouchableOpacity
-                style={[styles.miniCloneBtn, cloning && { opacity: 0.7 }]}
-                activeOpacity={0.8}
-                onPress={(e) => {
-                  e.stopPropagation?.();
-                  onClone?.();
-                }}
-                disabled={cloning}
-                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
-                {cloning ? (
-                  <ActivityIndicator size="small" color={WF_PAPER.clay} />
-                ) : (
-                  <>
-                    <FontAwesome name="copy" size={11} color={WF_PAPER.clay} />
-                    <Text style={styles.miniCloneText}>Chép</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            ) : null}
-            <FontAwesome name="angle-right" size={16} color={WF_PAPER.clay} style={{ marginLeft: 2 }} />
-          </View>
+              )}
+            </TouchableOpacity>
+          ) : null}
         </View>
       </View>
     </TouchableOpacity>
@@ -108,28 +107,29 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     backgroundColor: WF_PAPER.bg,
-    borderRadius: 5,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: '#E8D5C9',
     overflow: 'hidden',
+    minHeight: 88,
   },
-  accent: {
-    width: 5,
-    backgroundColor: WF_PAPER.clay,
+  cover: {
+    width: 92,
+    height: '100%',
+    minHeight: 88,
+    backgroundColor: '#EDE4D8',
+  },
+  coverFallback: {
+    width: 92,
+    minHeight: 88,
+    backgroundColor: '#F3E8DC',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   body: {
     flex: 1,
     paddingVertical: 8,
     paddingHorizontal: 10,
-  },
-  mainRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  contentCol: {
-    flex: 1,
     minWidth: 0,
   },
   topRow: {
@@ -154,6 +154,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: WF_PAPER.clayDark,
     letterSpacing: 0.2,
+    fontFamily: SERIF_FONT,
   },
   durationBadge: {
     fontSize: 9.5,
@@ -182,11 +183,17 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: WF_PAPER.inkPrimary,
   },
+  destination: {
+    fontSize: 11,
+    color: WF_PAPER.inkMuted,
+    marginTop: 1,
+  },
   metaLine: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 4,
-    marginTop: 2,
+    marginTop: 4,
   },
   budgetText: {
     fontSize: 11,
@@ -201,13 +208,8 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: WF_PAPER.inkMuted,
   },
-  rightActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flexShrink: 0,
-  },
   miniCloneBtn: {
+    marginLeft: 'auto',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,

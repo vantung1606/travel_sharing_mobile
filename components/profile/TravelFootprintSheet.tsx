@@ -22,6 +22,15 @@ import { authStorage } from '@/src/services/authStorage';
 import { normalizeVi } from '@/components/community/communityUtils';
 
 type Region = 'all' | 'north' | 'central' | 'highlands' | 'south';
+type StatusFilter = 'all' | 'visited' | 'unvisited';
+
+function getExplorerRankLabel(visitedCount: number): string {
+  if (visitedCount >= 27) return '👑 Bậc Thầy Chinh Phục Việt Nam';
+  if (visitedCount >= 19) return '🌟 Blogger Du Lịch Kỳ Cựu';
+  if (visitedCount >= 11) return '🎒 Phượt Thủ Đam Mê';
+  if (visitedCount >= 5) return '🧭 Lãng Tử Khám Phá';
+  return '🌿 Tập Sự Khởi Hành';
+}
 
 const REGION_LABELS: { id: Region; label: string }[] = [
   { id: 'all', label: 'Toàn quốc' },
@@ -57,6 +66,7 @@ function TravelFootprintContent({ onClose }: Pick<TravelFootprintSheetProps, 'on
   const [provinces, setProvinces] = useState<ProvinceItem[]>([]);
   const [visited, setVisited] = useState<string[]>([]);
   const [region, setRegion] = useState<Region>('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -117,14 +127,19 @@ function TravelFootprintContent({ onClose }: Pick<TravelFootprintSheetProps, 'on
     onClose();
   };
 
+  const visitedCodes = useMemo(() => new Set(visited), [visited]);
+
   const filtered = useMemo(() => {
     const normalized = normalizeVi(query);
     return provinces.filter((province) => {
       if (region !== 'all' && province.region !== region) return false;
+      const isVis = visitedCodes.has(province.code);
+      if (statusFilter === 'visited' && !isVis) return false;
+      if (statusFilter === 'unvisited' && isVis) return false;
       if (!normalized) return true;
       return [province.name, ...(province.aliases || [])].some(name => normalizeVi(name).includes(normalized));
     });
-  }, [provinces, query, region]);
+  }, [provinces, query, region, statusFilter, visitedCodes]);
 
   const toggle = async (province: ProvinceItem) => {
     if (requestInFlight.current || loading || error || !active.current) return;
@@ -153,7 +168,6 @@ function TravelFootprintContent({ onClose }: Pick<TravelFootprintSheetProps, 'on
     }
   };
 
-  const visitedCodes = new Set(visited);
   const visitedCount = provinces.filter(province => visitedCodes.has(province.code)).length;
   const progress = provinces.length ? Math.min(100, Math.round((visitedCount / provinces.length) * 100)) : 0;
   const regionItems = REGION_LABELS.map(item => {
@@ -180,7 +194,7 @@ function TravelFootprintContent({ onClose }: Pick<TravelFootprintSheetProps, 'on
                 <View style={styles.progressHeader}>
                   <View>
                     <Text style={styles.progressValue}>{visitedCount}/{provinces.length}</Text>
-                    <Text style={styles.progressLabel}>tỉnh thành đã ghé</Text>
+                    <Text style={styles.progressLabel}>{getExplorerRankLabel(visitedCount)}</Text>
                   </View>
                   <Text style={styles.progressPercent}>{progress}%</Text>
                 </View>
@@ -218,6 +232,24 @@ function TravelFootprintContent({ onClose }: Pick<TravelFootprintSheetProps, 'on
                 </TouchableOpacity>
               ))}
             </ScrollView>
+
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {([
+                { id: 'all', label: 'Tất cả' },
+                { id: 'visited', label: `Đã đi (${visitedCount})` },
+                { id: 'unvisited', label: `Chưa ghé (${Math.max(0, provinces.length - visitedCount)})` },
+              ] as { id: StatusFilter; label: string }[]).map((st) => (
+                <TouchableOpacity
+                  key={st.id}
+                  onPress={() => setStatusFilter(st.id)}
+                  disabled={loading || Boolean(error)}
+                  style={[styles.regionChip, statusFilter === st.id && styles.regionChipActive]}>
+                  <Text style={[styles.regionText, statusFilter === st.id && styles.regionTextActive]}>
+                    {st.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
 
             {loading ? (
               <View style={styles.stateBox}>

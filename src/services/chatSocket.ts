@@ -42,7 +42,7 @@ class ChatSocketService {
   private authToken: string | null = null;
 
   private async applyFreshTokenOrDisconnect(): Promise<string | null> {
-    const fresh = await authStorage.getToken();
+    const fresh = (await authStorage.getToken()) || this.authToken;
     if (!fresh) {
       this.disconnect();
       return null;
@@ -52,6 +52,10 @@ class ChatSocketService {
   }
 
   connect(onConnected?: () => void, token?: string | null): void {
+    void this.connectInternal(onConnected, token);
+  }
+
+  private async connectInternal(onConnected?: () => void, token?: string | null): Promise<void> {
     if (this.client && this.client.active) {
       if (token && this.authToken && this.authToken !== token) {
         this.disconnect();
@@ -60,20 +64,24 @@ class ChatSocketService {
         return;
       }
     }
-    if (token) {
-      this.authToken = token;
+
+    const resolvedToken = token || (await authStorage.getToken()) || this.authToken;
+    if (!resolvedToken) {
+      this.disconnect();
+      return;
     }
+    this.authToken = resolvedToken;
 
     const wsUrl = buildWsUrl();
     console.log('[STOMP] Connecting to', wsUrl);
 
     this.client = new Client({
       brokerURL: wsUrl,
-      connectHeaders: this.authToken ? { Authorization: `Bearer ${this.authToken}` } : {},
+      connectHeaders: { Authorization: `Bearer ${resolvedToken}` },
       beforeConnect: async () => {
         const fresh = await this.applyFreshTokenOrDisconnect();
         if (!fresh) {
-          throw new Error('Missing auth token');
+          return;
         }
         if (this.client) {
           this.client.connectHeaders = { Authorization: `Bearer ${fresh}` };

@@ -258,6 +258,22 @@ export function ItineraryExpensesMembersSection({
     }
   };
 
+  const handleToggleMemberRole = async (userId: number, currentRole: string) => {
+    const nextRole = String(currentRole || '').toUpperCase() === 'EDITOR' ? 'VIEWER' : 'EDITOR';
+    try {
+      const updated = await itineraryApi.updateMemberRole(itineraryId, userId, nextRole);
+      setMembers((prev) =>
+        prev.map((m) => (m.userId === userId ? { ...m, role: updated?.role || nextRole } : m))
+      );
+      showToast({
+        kind: 'success',
+        title: `Đã đổi quyền: ${nextRole === 'EDITOR' ? 'Được sửa' : 'Chỉ xem'}`,
+      });
+    } catch (e: any) {
+      showToast({ kind: 'error', title: 'Không thể đổi quyền', message: e?.message || '' });
+    }
+  };
+
   if (mode === 'members') {
     return (
       <View style={styles.wrap}>
@@ -342,22 +358,53 @@ export function ItineraryExpensesMembersSection({
                     {m.email}
                   </Text>
                 </View>
-                <View
-                  style={{
-                    paddingHorizontal: 8,
-                    paddingVertical: 3,
-                    borderRadius: 999,
-                    backgroundColor: String(m.role || '').toUpperCase() === 'EDITOR' ? '#FEF3C7' : '#ECFDF5',
-                  }}>
-                  <Text
+                {isOwner ? (
+                  <TouchableOpacity
+                    onPress={() => handleToggleMemberRole(m.userId, m.role)}
+                    activeOpacity={0.75}
                     style={{
-                      fontSize: 11,
-                      fontWeight: '700',
-                      color: String(m.role || '').toUpperCase() === 'EDITOR' ? '#B45309' : '#059669',
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 4,
+                      paddingHorizontal: 9,
+                      paddingVertical: 4,
+                      borderRadius: 999,
+                      borderWidth: 1,
+                      borderColor: String(m.role || '').toUpperCase() === 'EDITOR' ? '#FCD34D' : '#A7F3D0',
+                      backgroundColor: String(m.role || '').toUpperCase() === 'EDITOR' ? '#FEF3C7' : '#ECFDF5',
                     }}>
-                    {String(m.role || '').toUpperCase() === 'EDITOR' ? 'Được sửa' : 'Chỉ xem'}
-                  </Text>
-                </View>
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: '700',
+                        color: String(m.role || '').toUpperCase() === 'EDITOR' ? '#B45309' : '#059669',
+                      }}>
+                      {String(m.role || '').toUpperCase() === 'EDITOR' ? 'Được sửa' : 'Chỉ xem'}
+                    </Text>
+                    <FontAwesome
+                      name="exchange"
+                      size={10}
+                      color={String(m.role || '').toUpperCase() === 'EDITOR' ? '#B45309' : '#059669'}
+                    />
+                  </TouchableOpacity>
+                ) : (
+                  <View
+                    style={{
+                      paddingHorizontal: 8,
+                      paddingVertical: 3,
+                      borderRadius: 999,
+                      backgroundColor: String(m.role || '').toUpperCase() === 'EDITOR' ? '#FEF3C7' : '#ECFDF5',
+                    }}>
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: '700',
+                        color: String(m.role || '').toUpperCase() === 'EDITOR' ? '#B45309' : '#059669',
+                      }}>
+                      {String(m.role || '').toUpperCase() === 'EDITOR' ? 'Được sửa' : 'Chỉ xem'}
+                    </Text>
+                  </View>
+                )}
                 {isOwner && (
                   <TouchableOpacity onPress={() => handleRemoveMember(m.userId)} style={{ padding: 6 }}>
                     <FontAwesome name="trash-o" size={14} color="#EF4444" />

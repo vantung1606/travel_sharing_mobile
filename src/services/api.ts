@@ -1084,6 +1084,11 @@ export const itineraryApi = {
     return res.data.data;
   },
 
+  async updateMemberRole(id: number, userId: number, role: 'EDITOR' | 'VIEWER'): Promise<any> {
+    const res = await apiClient.patch<ApiResponse<any>>(`/itineraries/${id}/members/${userId}`, { role });
+    return res.data.data;
+  },
+
   async removeMember(id: number, userId: number): Promise<void> {
     await apiClient.delete(`/itineraries/${id}/members/${userId}`);
   },

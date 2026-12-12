@@ -198,6 +198,18 @@ export function ItineraryDetailModal({
 
   const effectiveCanEdit = Boolean(canEdit && isOwner);
 
+  const isEditor = useMemo(() => {
+    const membersList = (fullItin as any)?.members;
+    if (!currentUser || !Array.isArray(membersList)) return false;
+    return membersList.some((m: any) => {
+      const sameId = m.userId != null && currentUser.id != null && String(m.userId) === String(currentUser.id);
+      const sameEmail = m.email && currentUser.email && m.email.toLowerCase() === currentUser.email.toLowerCase();
+      return (sameId || sameEmail) && String(m.role || '').toUpperCase() === 'EDITOR';
+    });
+  }, [currentUser, fullItin]);
+
+  const effectiveCanEditDetails = Boolean(canEdit && (isOwner || isEditor));
+
   const handleShareTrip = () => {
     if (fullItin) setShareOpen(true);
   };
@@ -755,7 +767,7 @@ export function ItineraryDetailModal({
                   <Text style={styles.emptyBoxSub}>
                     Lịch trình ngày này hiện chưa có hoạt động nào.
                   </Text>
-                  {effectiveCanEdit && (
+                  {effectiveCanEditDetails && (
                     <TouchableOpacity
                       activeOpacity={0.8}
                       style={styles.addFirstStopBtn}
@@ -805,7 +817,7 @@ export function ItineraryDetailModal({
                                 Thêm vào lịch
                               </Text>
                             </TouchableOpacity>
-                            {effectiveCanEdit && (
+                            {effectiveCanEditDetails && (
                               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                                 <TouchableOpacity
                                   disabled={index === 0}
@@ -922,7 +934,7 @@ export function ItineraryDetailModal({
                     );
                   })}
 
-                  {effectiveCanEdit && (
+                  {effectiveCanEditDetails && (
                     <TouchableOpacity
                       activeOpacity={0.8}
                       style={styles.addMoreStopBtn}

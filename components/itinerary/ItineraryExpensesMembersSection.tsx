@@ -44,6 +44,7 @@ export function ItineraryExpensesMembersSection({
   const [submittingExp, setSubmittingExp] = useState(false);
 
   const [memberEmail, setMemberEmail] = useState('');
+  const [memberRole, setMemberRole] = useState<'VIEWER' | 'EDITOR'>('VIEWER');
   const [submittingMember, setSubmittingMember] = useState(false);
 
   const loadData = useCallback(async () => {
@@ -232,9 +233,13 @@ export function ItineraryExpensesMembersSection({
     }
     setSubmittingMember(true);
     try {
-      await itineraryApi.addMember(itineraryId, email, 'VIEWER');
+      await itineraryApi.addMember(itineraryId, email, memberRole);
       setMemberEmail('');
-      showToast({ kind: 'success', title: 'Đã mời thành viên!', message: email });
+      showToast({
+        kind: 'success',
+        title: `Đã mời (${memberRole === 'EDITOR' ? 'Được sửa' : 'Chỉ xem'})`,
+        message: email,
+      });
       await loadData();
     } catch (e: any) {
       showToast({ kind: 'error', title: 'Không thể mời', message: e?.message || 'Kiểm tra lại email.' });
@@ -276,6 +281,29 @@ export function ItineraryExpensesMembersSection({
                 <Text style={styles.primaryBtnText}>{submittingMember ? '...' : 'Mời'}</Text>
               </TouchableOpacity>
             </View>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+              {(['VIEWER', 'EDITOR'] as const).map((r) => {
+                const active = memberRole === r;
+                return (
+                  <TouchableOpacity
+                    key={r}
+                    onPress={() => setMemberRole(r)}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 7,
+                      borderRadius: 8,
+                      borderWidth: 1,
+                      borderColor: active ? '#C25934' : '#E2E8F0',
+                      backgroundColor: active ? '#FDF1EC' : '#F8FAFC',
+                      alignItems: 'center',
+                    }}>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: active ? '#C25934' : '#64748B' }}>
+                      {r === 'EDITOR' ? 'Được sửa (Editor)' : 'Chỉ xem (Viewer)'}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
           </View>
         )}
 
@@ -312,6 +340,22 @@ export function ItineraryExpensesMembersSection({
                   </Text>
                   <Text style={styles.itemSub} numberOfLines={1}>
                     {m.email}
+                  </Text>
+                </View>
+                <View
+                  style={{
+                    paddingHorizontal: 8,
+                    paddingVertical: 3,
+                    borderRadius: 999,
+                    backgroundColor: String(m.role || '').toUpperCase() === 'EDITOR' ? '#FEF3C7' : '#ECFDF5',
+                  }}>
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontWeight: '700',
+                      color: String(m.role || '').toUpperCase() === 'EDITOR' ? '#B45309' : '#059669',
+                    }}>
+                    {String(m.role || '').toUpperCase() === 'EDITOR' ? 'Được sửa' : 'Chỉ xem'}
                   </Text>
                 </View>
                 {isOwner && (

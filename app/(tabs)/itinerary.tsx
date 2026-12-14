@@ -35,6 +35,8 @@ import {
   itineraryApi,
   ItineraryDetailItem,
   ItineraryItem,
+  placeApi,
+  PlaceItem,
   uploadApi,
 } from '@/src/services/api';
 import { aiService } from '@/src/services/aiService';
@@ -148,6 +150,54 @@ export default function ItineraryScreen() {
   const [detailModalVisible, setDetailModalVisible] = useState<boolean>(false);
   const [selectedItinerary, setSelectedItinerary] = useState<ItineraryItem | null>(null);
   const [shareSheetItem, setShareSheetItem] = useState<ItineraryItem | null>(null);
+  const [suggestedPlaces, setSuggestedPlaces] = useState<PlaceItem[]>([]);
+  const [pickPlaceForTrip, setPickPlaceForTrip] = useState<PlaceItem | null>(null);
+  const [addingSuggestedToTrip, setAddingSuggestedToTrip] = useState<boolean>(false);
+
+  useEffect(() => {
+    let active = true;
+    placeApi.getPlacesPaged({ page: 0, size: 8 })
+      .then((res) => {
+        if (active && res?.items?.length) {
+          setSuggestedPlaces(res.items.slice(0, 8));
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const handleConfirmAddSuggestedPlace = async (trip: ItineraryItem) => {
+    if (!pickPlaceForTrip || !trip?.id || addingSuggestedToTrip) return;
+    setAddingSuggestedToTrip(true);
+    try {
+      const existingCount = Array.isArray(trip.details) ? trip.details.filter(d => Number(d.dayNumber) === 1).length : 0;
+      await itineraryApi.addDetail(trip.id, {
+        placeId: pickPlaceForTrip.id,
+        locationName: pickPlaceForTrip.name,
+        locationAddress: pickPlaceForTrip.address || `${pickPlaceForTrip.city || 'Việt Nam'}, Việt Nam`,
+        category: pickPlaceForTrip.category || 'Khám phá',
+        dayNumber: 1,
+        visitOrder: existingCount + 1,
+        startTime: '09:00:00',
+        estimatedCost: Number(pickPlaceForTrip.ticketPrice) || 0,
+      });
+      await fetchItineraries();
+      showToast({
+        kind: 'success',
+        title: 'Đã thêm vào lịch',
+        message: `Đã thêm "${pickPlaceForTrip.name}" vào "${trip.title}".`,
+      });
+      setPickPlaceForTrip(null);
+    } catch (e: any) {
+      showToast({
+        kind: 'error',
+        title: 'Không thể thêm điểm dừng',
+        message: e?.message || 'Vui lòng thử lại sau.',
+      });
+    } finally {
+      setAddingSuggestedToTrip(false);
+    }
+  };
 
   useEffect(() => {
     const id = Number(params.id || params.itineraryId);
@@ -993,7 +1043,134 @@ BẮT BUỘC TRẢ VỀ DUY NHẤT 1 ĐỐI TƯỢNG JSON HỢP LỆ (KHÔNG DÙ
             </View>
           )
         }
+        ListFooterComponent={
+          suggestedPlaces.length > 0 ? (
+            <View style={{ marginTop: 18, paddingTop: 14, borderTopWidth: 1, borderTopColor: '#E5DEC9' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 16, fontWeight: '700', color: DS_COLOR.ink }}>
+                    Gợi ý địa điểm khám phá
+                  </Text>
+                  <Text style={{ fontSize: 12, color: DS_COLOR.inkMuted, marginTop: 2 }}>
+                    Chọn nhanh để thêm vào lịch trình
+                  </Text>
+                </View>
+                <TouchableOpacity onPress={() => router.push('/(tabs)/explore')} activeOpacity={0.75}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: DS_COLOR.accent }}>Xem tất cả →</Text>
+                </TouchableOpacity>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingRight: 8 }}>
+                {suggestedPlaces.map((place) => (
+                  <View
+                    key={place.id}
+                    style={{
+                      width: 196,
+                      backgroundColor: '#FFFFFF',
+                      borderRadius: DS_RADIUS.md,
+                      borderWidth: 1,
+                      borderColor: '#E5DEC9',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <Image
+                      source={{ uri: place.coverImage || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80' }}
+                      style={{ width: '100%', height: 102 }}
+                      resizeMode="cover"
+                    />
+                    <View style={{ padding: 10, gap: 6 }}>
+                      <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '700', color: DS_COLOR.ink }}>
+                        {place.name}
+                      </Text>
+                      <Text numberOfLines={1} style={{ fontSize: 11, color: DS_COLOR.inkMuted }}>
+                        {place.city || place.address || 'Việt Nam'}
+                      </Text>
+                      <TouchableOpacity
+                        activeOpacity={0.8}
+                        onPress={() => {
+                          if (itineraries.length === 0) {
+                            setCreateSheetVisible(true);
+                            return;
+                          }
+                          setPickPlaceForTrip(place);
+                        }}
+                        style={{
+                          marginTop: 2,
+                          height: 32,
+                          borderRadius: 8,
+                          backgroundColor: '#FDF6F0',
+                          borderWidth: 1,
+                          borderColor: '#E8C5B0',
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 5,
+                        }}
+                      >
+                        <FontAwesome name="plus" size={11} color={DS_COLOR.accent} />
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: DS_COLOR.accent }}>
+                          Thêm vào lịch
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ))}
+              </ScrollView>
+            </View>
+          ) : undefined
+        }
       />
+
+      {/* Modal chọn lịch trình để thêm địa điểm gợi ý */}
+      <Modal
+        visible={Boolean(pickPlaceForTrip)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPickPlaceForTrip(null)}
+      >
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' }}>
+          <View style={{ backgroundColor: '#FFFDF8', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 18, maxHeight: '65%' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+              <Text style={{ fontSize: 16, fontWeight: '700', color: DS_COLOR.ink, flex: 1 }} numberOfLines={1}>
+                Thêm "{pickPlaceForTrip?.name}" vào:
+              </Text>
+              <TouchableOpacity onPress={() => setPickPlaceForTrip(null)} style={{ padding: 6 }}>
+                <FontAwesome name="times" size={16} color={DS_COLOR.inkMuted} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={{ maxHeight: 300 }}>
+              {itineraries.map((trip) => (
+                <TouchableOpacity
+                  key={trip.id}
+                  disabled={addingSuggestedToTrip}
+                  onPress={() => handleConfirmAddSuggestedPlace(trip)}
+                  style={{
+                    paddingVertical: 12,
+                    paddingHorizontal: 14,
+                    borderRadius: 12,
+                    backgroundColor: '#FFFFFF',
+                    borderWidth: 1,
+                    borderColor: '#E5DEC9',
+                    marginBottom: 8,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <View style={{ flex: 1, paddingRight: 10 }}>
+                    <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '700', color: DS_COLOR.ink }}>
+                      {trip.title}
+                    </Text>
+                    <Text numberOfLines={1} style={{ fontSize: 12, color: DS_COLOR.inkMuted, marginTop: 2 }}>
+                      {trip.destination} · {trip.daysCount || 1} ngày
+                    </Text>
+                  </View>
+                  <FontAwesome name="plus-circle" size={18} color={DS_COLOR.accent} />
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
 
       {/* FAB Nút nổi thêm chuyến đi */}
       <FAB

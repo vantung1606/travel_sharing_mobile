@@ -19,6 +19,8 @@ export const PLACE_CATEGORIES: PlaceCategoryOption[] = [
   { label: 'Biển Đảo & Nghỉ Dưỡng', short: 'Biển đảo', icon: 'sun-o' },
   { label: 'Danh Lam & Thắng Cảnh', short: 'Thắng cảnh', icon: 'camera' },
   { label: 'Quán Cafe & Săn Mây', short: 'Cafe', icon: 'coffee' },
+  { label: 'Cà Phê', short: 'Cà phê', icon: 'coffee' },
+  { label: 'Homestay & Khách Sạn', short: 'Lưu trú', icon: 'bed' },
 ];
 
 /** Các danh mục thật (bỏ "Tất cả") dùng trong sheet Bộ lọc. */

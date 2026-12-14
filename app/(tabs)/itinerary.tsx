@@ -634,7 +634,8 @@ Hãy kiến tạo một lịch trình du lịch chuyên sâu, đầy cảm xúc 
 ${aiCustomNote ? `- Yêu cầu đặc biệt từ người dùng: "${aiCustomNote}"` : ''}
 
 QUY TẮC BẮT BUỘC VỀ ĐỊA ĐIỂM & ĐỊA CHỈ:
-1. Mỗi ngày phải có chính xác 4 trạm dừng tiêu biểu theo dòng thời gian hợp lý (Sáng: 08:00, Trưa: 11:30, Chiều: 14:30, Tối: 18:30).
+${aiCustomNote && aiCustomNote.trim() ? `0. ƯU TIÊN TUYỆT ĐỐI — YÊU CẦU RIÊNG CỦA NGƯỜI DÙNG: "${aiCustomNote.trim()}". Đây là điều kiện BẮT BUỘC CAO NHẤT: nếu người dùng nhắc tên địa điểm/quán ăn cụ thể nào thì BẮT BUỘC phải đưa đúng địa điểm đó vào mảng "activities" của lịch trình; nếu có ràng buộc giờ giấc/ngân sách/sở thích thì phải tuân thủ tuyệt đối.` : ''}
+1. Mỗi ngày phải có chính xác 4 trạm dừng tiêu biểu theo dòng thời gian hợp lý (trừ khi người dùng có yêu cầu giờ riêng ở mục 0; mặc định Sáng: 08:00, Trưa: 11:30, Chiều: 14:30, Tối: 18:30).
 2. Tên trạm dừng (location) và Địa chỉ cụ thể (address) PHẢI là địa danh có thật, nổi tiếng và đang hoạt động tại ${aiDest}.
 3. Trường "address" bắt buộc ghi rõ Số nhà/Tên đường, Phường/Xã, Quận/Huyện, Tỉnh/Thành phố (ví dụ: "Số 1 Trần Hưng Đạo, Phường 10, TP. Đà Lạt, Lâm Đồng"). Không được ghi chung chung như "Trung tâm thành phố" hay "Tại khách sạn".
 4. Chi phí (cost) cho mỗi trạm phải là số nguyên VNĐ thực tế (ví dụ: 50000, 120000).

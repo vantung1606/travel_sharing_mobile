@@ -779,6 +779,49 @@ export function ItineraryDetailModal({
                 </View>
               ) : (
                 <>
+                  {(() => {
+                    const byDay = new Map<number, number[]>();
+                    filteredDetails.forEach((d) => {
+                      const dayNum = Number(d.dayNumber) || 1;
+                      const m = String(d.startTime || '').trim().match(/(\d{1,2})\s*[:hH]\s*(\d{2})/);
+                      if (!m) return;
+                      const mins = Math.min(23, Math.max(0, parseInt(m[1], 10))) * 60 + Math.min(59, Math.max(0, parseInt(m[2], 10)));
+                      if (!byDay.has(dayNum)) byDay.set(dayNum, []);
+                      byDay.get(dayNum)!.push(mins);
+                    });
+                    const mismatchedDays: number[] = [];
+                    byDay.forEach((times, dayNum) => {
+                      for (let i = 1; i < times.length; i++) {
+                        if (times[i] < times[i - 1]) {
+                          mismatchedDays.push(dayNum);
+                          break;
+                        }
+                      }
+                    });
+                    if (mismatchedDays.length === 0) return null;
+                    return (
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 8,
+                          paddingHorizontal: 10,
+                          paddingVertical: 8,
+                          borderRadius: 10,
+                          backgroundColor: '#FFFBEB',
+                          borderWidth: 1,
+                          borderColor: '#FDE68A',
+                          marginBottom: 10,
+                        }}>
+                        <FontAwesome name="exclamation-triangle" size={13} color="#D97706" />
+                        <Text style={{ flex: 1, fontSize: 12, color: '#92400E', lineHeight: 17 }}>
+                          {selectedDay === 'all'
+                            ? `Khung giờ ở Ngày ${mismatchedDays.join(', ')} đang bị đảo lộn. Bạn nên chỉnh lại giờ hoặc sắp xếp lại điểm dừng.`
+                            : 'Khung giờ trong ngày đang bị đảo lộn. Bạn nên chỉnh lại giờ hoặc sắp xếp lại điểm dừng cho hợp lý.'}
+                        </Text>
+                      </View>
+                    );
+                  })()}
                   {filteredDetails.map((detail, index) => {
                     // Cắt bỏ phần giây :00 nếu có
                     const formattedTime = (detail.startTime || '08:30').slice(0, 5);

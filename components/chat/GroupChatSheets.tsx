@@ -121,9 +121,10 @@ interface ManageGroupSheetProps {
   room: ChatRoom | null;
   onClose: () => void;
   onRoomChanged: (room: ChatRoom | null) => void;
+  onViewProfile?: (userId: number) => void;
 }
 
-export function ManageGroupSheet({ visible, room, onClose, onRoomChanged }: ManageGroupSheetProps) {
+export function ManageGroupSheet({ visible, room, onClose, onRoomChanged, onViewProfile }: ManageGroupSheetProps) {
   const [members, setMembers] = useState<ChatMember[]>([]);
   const [users, setUsers] = useState<ChatMember[]>([]);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -240,8 +241,16 @@ export function ManageGroupSheet({ visible, room, onClose, onRoomChanged }: Mana
             const self = member.userId === currentUserId;
             const canRemove = self || (isOwner && member.role !== 'OWNER');
             return <View key={member.userId} style={styles.userRow}>
-              <Image source={{ uri: member.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80' }} style={styles.avatar} />
-              <View style={styles.userCopy}><Text style={styles.userName} numberOfLines={1}>{member.fullName}{self ? ' (Bạn)' : ''}</Text><Text style={styles.userMeta}>{member.role === 'OWNER' ? 'Trưởng nhóm' : member.handle || member.email || 'Thành viên'}</Text></View>
+              <TouchableOpacity
+                activeOpacity={0.7}
+                disabled={self || !onViewProfile}
+                onPress={() => onViewProfile?.(member.userId)}
+                style={styles.userMain}
+                accessibilityRole={self || !onViewProfile ? undefined : 'button'}
+                accessibilityLabel={self ? undefined : `Xem hồ sơ ${member.fullName}`}>
+                <Image source={{ uri: member.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80' }} style={styles.avatar} />
+                <View style={styles.userCopy}><Text style={styles.userName} numberOfLines={1}>{member.fullName}{self ? ' (Bạn)' : ''}</Text><Text style={styles.userMeta}>{member.role === 'OWNER' ? 'Trưởng nhóm' : member.handle || member.email || 'Thành viên'}</Text></View>
+              </TouchableOpacity>
               {canRemove ? <TouchableOpacity onPress={() => remove(member)} disabled={busyId === member.userId} accessibilityLabel={self ? 'Rời nhóm' : `Xóa ${member.fullName} khỏi nhóm`} style={styles.removeButton}>{busyId === member.userId ? <ActivityIndicator size="small" color={DS_COLOR.danger} /> : <FontAwesome name={self ? 'sign-out' : 'user-times'} size={15} color={DS_COLOR.danger} />}</TouchableOpacity> : null}
             </View>;
           })}
@@ -258,6 +267,7 @@ const styles = StyleSheet.create({
   searchBox: { flexDirection: 'row', alignItems: 'center', gap: 9, borderWidth: 1, borderColor: DS_COLOR.line, borderRadius: DS_RADIUS.md, paddingHorizontal: 12, minHeight: 44, marginTop: 12 },
   searchInput: { flex: 1, minWidth: 0, color: DS_COLOR.ink, fontSize: DS_TYPE.body, paddingVertical: 8 },
   userRow: { flexDirection: 'row', alignItems: 'center', minHeight: 58, gap: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: DS_COLOR.line },
+  userMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 },
   avatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: DS_COLOR.surfaceMuted },
   userCopy: { flex: 1, minWidth: 0 },
   userName: { color: DS_COLOR.ink, fontSize: DS_TYPE.body, fontWeight: '700' },

@@ -2498,6 +2498,10 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
           room={activeRoom && (activeRoom.type === 'GROUP' || activeRoom.type === 'ITINERARY') ? activeRoom : null}
           onClose={() => setIsManageGroupOpen(false)}
           onRoomChanged={handleGroupRoomChanged}
+          onViewProfile={(userId) => {
+            setIsManageGroupOpen(false);
+            setSelectedProfileUserId(userId);
+          }}
         />
 
         {/* Full-screen image preview */}

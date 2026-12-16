@@ -50,6 +50,7 @@ import { AiRichMessageBubble } from './chat/AiRichMessageBubble';
 import { ItineraryDetailModal } from './ItineraryDetailModal';
 import { UserProfileModal } from './UserProfileModal';
 import { NewChatSheet } from './chat/NewChatSheet';
+import { AnimatedRobotAvatar } from './common/AnimatedRobotAvatar';
 import { CreateGroupSheet, ManageGroupSheet } from './chat/GroupChatSheets';
 import { ConfirmHost, confirmDialog } from './ConfirmDialog';
 import { ToastHost, showToast } from './Toast';
@@ -1769,10 +1770,7 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
                   />
                 </TouchableOpacity>
               ) : (
-                <Image
-                  source={AI_ROBOT_AVATAR}
-                  style={styles.messageAvatar}
-                />
+                <AnimatedRobotAvatar size={28} showAura={false} />
               )
             ) : null}
           </View>
@@ -1910,10 +1908,14 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
         accessibilityRole="button"
         accessibilityLabel={`Mở cuộc trò chuyện ${room.name}`}>
         <View style={styles.roomAvatarWrap}>
-          <Image
-            source={isAi ? AI_ROBOT_AVATAR : { uri: room.avatarUrl || FALLBACK_AVATAR }}
-            style={[styles.roomAvatar, unread > 0 && styles.roomAvatarUnread]}
-          />
+          {isAi ? (
+            <AnimatedRobotAvatar size={48} showAura />
+          ) : (
+            <Image
+              source={{ uri: room.avatarUrl || FALLBACK_AVATAR }}
+              style={[styles.roomAvatar, unread > 0 && styles.roomAvatarUnread]}
+            />
+          )}
 
           {isAi && (
             <View style={styles.roomAvatarBadgeAi}>
@@ -2009,10 +2011,14 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
                 accessibilityRole={activeRoom.type === 'AI' ? undefined : 'button'}
                 accessibilityLabel={activeRoom.type === 'DIRECT' ? `Xem trang cá nhân của ${activeRoom.name}` : `Quản lý thành viên nhóm ${activeRoom.name}`}>
                 <View style={styles.threadAvatarWrap}>
-                  <Image
-                    source={activeRoom.type === 'AI' || activeRoom.isPinned ? AI_ROBOT_AVATAR : { uri: activeRoom.avatarUrl || FALLBACK_AVATAR }}
-                    style={styles.threadAvatar}
-                  />
+                  {activeRoom.type === 'AI' || activeRoom.isPinned ? (
+                    <AnimatedRobotAvatar size={38} showAura />
+                  ) : (
+                    <Image
+                      source={{ uri: activeRoom.avatarUrl || FALLBACK_AVATAR }}
+                      style={styles.threadAvatar}
+                    />
+                  )}
                   {activeRoom.type !== 'AI' &&
                     activeRoom.type !== 'GROUP' &&
                     activeRoom.type !== 'ITINERARY' &&

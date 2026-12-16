@@ -59,7 +59,7 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 const FALLBACK_AVATAR =
   'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80';
-const AI_ROBOT_AVATAR = require('../assets/images/ai-robot-avatar.jpg');
+const AI_ROBOT_AVATAR = require('../assets/images/ai-travel-robot.png');
 
 const QUICK_AI_PROMPTS = [
   '🌤️ Thời tiết & săn mây Đà Lạt',

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Image, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 
-const AI_ROBOT_AVATAR = require('../../assets/images/ai-robot-avatar.jpg');
+const AI_ROBOT_AVATAR = require('../../assets/images/ai-travel-robot.png');
 
 interface AnimatedRobotAvatarProps {
   size?: number;
@@ -113,3 +113,4 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(196, 114, 71, 0.4)',
   },
 });
+

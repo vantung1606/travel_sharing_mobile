@@ -76,14 +76,6 @@ export function ExploreFilterSheet({
         ))}
       </View>
 
-      <Text style={[styles.sectionTitle, styles.sectionGap]}>Tỉnh thành</Text>
-      <View style={styles.chipWrap}>
-        <Chip label={ALL} active={city === ALL} onPress={() => onCityChange(ALL)} />
-        {cities.map((name) => (
-          <Chip key={name} label={name} active={city === name} onPress={() => onCityChange(name)} />
-        ))}
-      </View>
-
       <Text style={[styles.sectionTitle, styles.sectionGap]}>Vùng miền du lịch</Text>
       <View style={styles.chipWrap}>
         {EXPLORE_REGIONS.map((reg) => (
@@ -93,6 +85,16 @@ export function ExploreFilterSheet({
             active={region === reg}
             onPress={() => onRegionChange(reg)}
           />
+        ))}
+      </View>
+
+      <Text style={[styles.sectionTitle, styles.sectionGap]}>
+        Tỉnh thành{region !== ALL ? ` (${region})` : ''}
+      </Text>
+      <View style={styles.chipWrap}>
+        <Chip label={ALL} active={city === ALL} onPress={() => onCityChange(ALL)} />
+        {cities.map((name) => (
+          <Chip key={name} label={name} active={city === name} onPress={() => onCityChange(name)} />
         ))}
       </View>
 

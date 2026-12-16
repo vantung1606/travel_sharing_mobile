@@ -908,12 +908,25 @@ export default function ExploreScreen() {
         city={selectedCity}
         onCityChange={(value) => {
           setSelectedCity(value);
+          if (value && value !== ALL) {
+            const inferredRegion = getRegionByCity(value);
+            if (inferredRegion && inferredRegion !== 'Khác') {
+              setSelectedRegion(inferredRegion);
+            }
+          }
           scrollToTop();
         }}
-        cities={knownCities}
+        cities={
+          selectedRegion === ALL
+            ? knownCities
+            : knownCities.filter((name) => getRegionByCity(name) === selectedRegion)
+        }
         region={selectedRegion}
         onRegionChange={(value) => {
           setSelectedRegion(value);
+          if (value !== ALL && selectedCity !== ALL && getRegionByCity(selectedCity) !== value) {
+            setSelectedCity(ALL);
+          }
           scrollToTop();
         }}
         budget={selectedBudget}

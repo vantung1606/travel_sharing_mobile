@@ -2482,6 +2482,10 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
           visible={isNewChatOpen}
           onClose={() => setIsNewChatOpen(false)}
           onSelectRoom={handleCreatedRoom}
+          onViewProfile={(userId) => {
+            setIsNewChatOpen(false);
+            setSelectedProfileUserId(userId);
+          }}
         />
 
         <CreateGroupSheet

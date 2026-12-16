@@ -28,13 +28,15 @@ interface NewChatSheetProps {
   onClose: () => void;
   /** Được gọi sau khi tạo (hoặc mở lại) phòng chat 1-1 thành công. */
   onSelectRoom: (room: ChatRoom) => void;
+  /** Mở modal xem trang cá nhân của người dùng được chọn. */
+  onViewProfile?: (userId: number) => void;
 }
 
 /**
  * Bottom sheet chọn người để bắt đầu cuộc trò chuyện riêng.
  * Dùng API /chat/available-users (tìm kiếm phía server) + /chat/direct.
  */
-export function NewChatSheet({ visible, onClose, onSelectRoom }: NewChatSheetProps) {
+export function NewChatSheet({ visible, onClose, onSelectRoom, onViewProfile }: NewChatSheetProps) {
   const [keyword, setKeyword] = useState('');
   const [users, setUsers] = useState<ChatMember[]>([]);
   const [loading, setLoading] = useState(false);
@@ -139,9 +141,9 @@ export function NewChatSheet({ visible, onClose, onSelectRoom }: NewChatSheetPro
             {item.fullName}
           </Text>
           <View style={styles.userMetaRow}>
-            {!!item.handle && (
+            {!!(item.email || item.handle) && (
               <Text style={styles.userHandle} numberOfLines={1}>
-                {item.handle}
+                {item.email || item.handle}
               </Text>
             )}
             <Text
@@ -153,13 +155,26 @@ export function NewChatSheet({ visible, onClose, onSelectRoom }: NewChatSheetPro
           </View>
         </View>
 
-        {isCreating ? (
-          <ActivityIndicator size="small" color={WF_COLORS.primary} />
-        ) : (
-          <View style={styles.chatIconCircle}>
-            <FontAwesome name="comment" size={13} color={WF_COLORS.primary} />
-          </View>
-        )}
+        <View style={styles.rowActions}>
+          {onViewProfile && (
+            <TouchableOpacity
+              activeOpacity={0.75}
+              style={styles.profileIconCircle}
+              onPress={() => onViewProfile(item.userId)}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={`Xem hồ sơ ${item.fullName}`}>
+              <FontAwesome name="user-o" size={13} color={WF_COLORS.slate600} />
+            </TouchableOpacity>
+          )}
+          {isCreating ? (
+            <ActivityIndicator size="small" color={WF_COLORS.primary} />
+          ) : (
+            <View style={styles.chatIconCircle}>
+              <FontAwesome name="comment" size={13} color={WF_COLORS.primary} />
+            </View>
+          )}
+        </View>
       </TouchableOpacity>
     );
   };
@@ -455,6 +470,21 @@ const styles = StyleSheet.create({
   },
   userStatusOnline: {
     color: '#4F6B52',
+  },
+  rowActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  profileIconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 5,
+    backgroundColor: '#F8F4EC',
+    borderWidth: 1,
+    borderColor: WF_COLORS.slate200,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   chatIconCircle: {
     width: 34,

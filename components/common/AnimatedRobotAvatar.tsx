@@ -61,36 +61,20 @@ export function AnimatedRobotAvatar({
 
   return (
     <View style={[styles.wrap, { width: size, height: size }, style]}>
-      {showAura && (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.aura,
-            {
-              width: size + 4,
-              height: size + 4,
-              borderRadius: (size + 4) / 2,
-              opacity: auraOpacity,
-              transform: [{ scale: auraScale }],
-            },
-          ]}
-        />
-      )}
       <Animated.View
         style={[
           styles.avatarFrame,
           {
             width: size,
             height: size,
-            borderRadius: radius,
             transform: [{ translateY }, { rotate }],
           },
         ]}
       >
         <Image
           source={AI_ROBOT_AVATAR}
-          style={{ width: size, height: size, borderRadius: radius }}
-          resizeMode="cover"
+          style={{ width: size, height: size }}
+          resizeMode="contain"
         />
       </Animated.View>
     </View>
@@ -102,15 +86,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  aura: {
-    position: 'absolute',
-    backgroundColor: 'rgba(196, 114, 71, 0.35)',
-  },
   avatarFrame: {
-    overflow: 'hidden',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: 'rgba(196, 114, 71, 0.4)',
+    backgroundColor: 'transparent',
   },
 });
 

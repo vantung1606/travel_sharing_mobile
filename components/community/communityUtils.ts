@@ -40,7 +40,7 @@ export const SORT_OPTIONS: { key: PostSortKey; label: string; hint: string }[] =
   { key: 'has_itinerary', label: 'Có lịch trình', hint: 'Kèm tour chi tiết' },
 ];
 
-export type TopicKey = 'all' | 'video' | 'itinerary' | 'checkin' | 'food' | 'adventure' | 'beach';
+export type TopicKey = 'all' | 'video' | 'itinerary' | 'checkin' | 'food' | 'adventure' | 'beach' | 'culture';
 
 export const TOPIC_FILTERS: { key: TopicKey; label: string; icon: string; badge?: string }[] = [
   { key: 'all', label: 'Tất cả', icon: 'compass' },
@@ -50,6 +50,7 @@ export const TOPIC_FILTERS: { key: TopicKey; label: string; icon: string; badge?
   { key: 'food', label: 'Ẩm thực', icon: 'cutlery' },
   { key: 'adventure', label: 'Phượt', icon: 'fire' },
   { key: 'beach', label: 'Biển đảo', icon: 'sun-o' },
+  { key: 'culture', label: 'Văn hóa', icon: 'book' },
 ];
 
 export const TRAVEL_HASHTAGS: { key: string; label: string }[] = [
@@ -99,6 +100,7 @@ const TOPIC_KEYWORDS: Record<Exclude<TopicKey, 'all' | 'video' | 'itinerary' | '
   food: ['am thuc', 'an uong', 'quan an', 'dac san', 'food', 'check-in', 'checkin'],
   adventure: ['phuot', 'trekking', 'leo nui', 'kham pha', 'mao hiem', 'xe may'],
   beach: ['bien', 'dao', 'nghi duong', 'resort', 'beach', 'bai bien'],
+  culture: ['van hoa', 'lich su', 'di san', 'bao tang', 'chua', 'den', 'lang nghe'],
 };
 
 /** Tìm kiếm không dấu trên tiêu đề, nội dung, địa điểm, chủ đề, hashtag, tác giả. */
@@ -148,6 +150,32 @@ export function matchesHashtag(post: PostItem, key: string): boolean {
 
 export function hasItinerary(post: PostItem): boolean {
   return !!post.itineraryId || !!post.sharedPost?.itineraryId;
+}
+
+/** Bỏ suffix thời lượng "(n N n Đ)" mà backend đôi khi gắn vào tên tour. */
+export function stripItineraryDurationSuffix(title?: string | null): string {
+  return String(title || '')
+    .replace(/\s*\(\s*\d+\s*N\s*\d+\s*Đ\s*\)\s*$/i, '')
+    .trim();
+}
+
+export function shouldShowPostTitle(title?: string | null, itineraryTitle?: string | null): boolean {
+  const raw = String(title || '').trim();
+  if (!raw) return false;
+  const itin = stripItineraryDurationSuffix(itineraryTitle);
+  if (!itin) return true;
+  return stripItineraryDurationSuffix(raw).toLowerCase() !== itin.toLowerCase();
+}
+
+export function displayPostContent(content?: string | null, itineraryTitle?: string | null): string {
+  const raw = content || '';
+  const itin = String(itineraryTitle || '').trim();
+  if (!itin) return raw;
+  const trimmed = raw.trim();
+  if (!/^chia sẻ lịch trình:\s*/i.test(trimmed)) return raw;
+  const rest = trimmed.replace(/^chia sẻ lịch trình:\s*/i, '');
+  if (rest.toLowerCase() === itin.toLowerCase()) return '';
+  return raw;
 }
 
 export function getPostLikeCount(post: PostItem): number {

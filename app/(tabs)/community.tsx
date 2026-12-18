@@ -892,6 +892,7 @@ export default function CommunityScreen() {
         onCloneItinerary={() => cloneItinerary(item)}
         onPressPlace={handleOpenPlace}
         onPressAuthor={() => item.authorId && setSelectedUserId(Number(item.authorId))}
+        onPressUser={(userId) => setSelectedUserId(userId)}
       />
     );
   };

@@ -20,9 +20,11 @@ import { PlaceAttachCard } from '@/components/community/PlaceAttachCard';
 import { PostMedia } from '@/components/community/PostMedia';
 import { UniversalReportModal } from '@/components/UniversalReportModal';
 import {
+  displayPostContent,
   getPostCommentCount,
   getPostImages,
   getTierLabel,
+  shouldShowPostTitle,
 } from '@/components/community/communityUtils';
 import { WF_PAPER } from '@/constants/Colors';
 import { SERIF_FONT } from '@/constants/Typography';
@@ -487,8 +489,18 @@ export function PostDetailModal({
                 </View>
               ) : null}
 
-              {post.title ? <Text style={styles.title}>{post.title}</Text> : null}
-              <RichPostText content={post.content} style={styles.content} />
+              {shouldShowPostTitle(post.title, post.itineraryTitle || post.sharedPost?.itineraryTitle) ? (
+                <Text style={styles.title}>{post.title}</Text>
+              ) : null}
+              <RichPostText
+                content={displayPostContent(
+                  post.content,
+                  post.itineraryTitle || post.sharedPost?.itineraryTitle
+                )}
+                taggedUsers={post.taggedUsers}
+                onPressMention={onPressAuthor}
+                style={styles.content}
+              />
 
               {post.sharedPost ? (
                 <View style={styles.sharedBox}>
@@ -506,6 +518,8 @@ export function PostDetailModal({
                   ) : null}
                   <RichPostText
                     content={post.sharedPost.content}
+                    taggedUsers={post.sharedPost.taggedUsers}
+                    onPressMention={onPressAuthor}
                     style={styles.sharedContent}
                     numberOfLines={4}
                   />

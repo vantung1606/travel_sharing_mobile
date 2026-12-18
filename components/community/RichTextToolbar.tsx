@@ -159,16 +159,31 @@ export function RichTextToolbar({
   );
 }
 
+interface TaggedUserRef {
+  id: number;
+  fullName?: string;
+  handle?: string;
+  avatar?: string;
+}
+
 interface RichPostTextProps {
   content?: string | null;
   style?: TextStyle;
   numberOfLines?: number;
+  taggedUsers?: TaggedUserRef[];
+  onPressMention?: (userId: number) => void;
 }
 
 /**
  * Hiển thị nội dung bài viết với cú pháp Markdown và @mention
  */
-export function RichPostText({ content, style, numberOfLines }: RichPostTextProps) {
+export function RichPostText({
+  content,
+  style,
+  numberOfLines,
+  taggedUsers,
+  onPressMention,
+}: RichPostTextProps) {
   if (!content) return null;
 
   const lines = String(content).split('\n');
@@ -191,7 +206,7 @@ export function RichPostText({ content, style, numberOfLines }: RichPostTextProp
               key={lineIdx}
               style={[styles.headingText, style]}
               numberOfLines={numberOfLines}>
-              {renderInlineMarkdown(headingText)}
+              {renderInlineMarkdown(headingText, taggedUsers, onPressMention)}
             </Text>
           );
         }
@@ -202,7 +217,7 @@ export function RichPostText({ content, style, numberOfLines }: RichPostTextProp
           return (
             <View key={lineIdx} style={styles.quoteBlock}>
               <Text style={[styles.quoteText, style]} numberOfLines={numberOfLines}>
-                {renderInlineMarkdown(quoteText)}
+                {renderInlineMarkdown(quoteText, taggedUsers, onPressMention)}
               </Text>
             </View>
           );
@@ -215,7 +230,7 @@ export function RichPostText({ content, style, numberOfLines }: RichPostTextProp
             <View key={lineIdx} style={styles.listRow}>
               <Text style={styles.bulletDot}>•</Text>
               <Text style={[styles.listText, style]} numberOfLines={numberOfLines}>
-                {renderInlineMarkdown(itemText)}
+                {renderInlineMarkdown(itemText, taggedUsers, onPressMention)}
               </Text>
             </View>
           );
@@ -224,7 +239,7 @@ export function RichPostText({ content, style, numberOfLines }: RichPostTextProp
         // 5. Đoạn văn thường
         return (
           <Text key={lineIdx} style={[styles.paragraphText, style]} numberOfLines={numberOfLines}>
-            {renderInlineMarkdown(line)}
+            {renderInlineMarkdown(line, taggedUsers, onPressMention)}
           </Text>
         );
       })}
@@ -232,14 +247,43 @@ export function RichPostText({ content, style, numberOfLines }: RichPostTextProp
   );
 }
 
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /**
  * Phân tích các token nội tuyến: Bold, Italic, Code, Link, Mention
  */
-function renderInlineMarkdown(text: string) {
+function renderInlineMarkdown(
+  text: string,
+  taggedUsers?: TaggedUserRef[],
+  onPressMention?: (userId: number) => void
+) {
   if (!text) return null;
 
-  const tokenRegex =
-    /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\([^)]+\)|@[\w\u00C0-\u1EF9.]+)/g;
+  const mentionPatterns: string[] = [];
+  if (Array.isArray(taggedUsers) && taggedUsers.length > 0) {
+    const candidates: string[] = [];
+    taggedUsers.forEach((u) => {
+      if (u.fullName?.trim()) candidates.push(`@${u.fullName.trim()}`);
+      if (u.handle?.trim()) {
+        const cleanHandle = u.handle.trim().replace(/^@/, '');
+        if (cleanHandle) candidates.push(`@${cleanHandle}`);
+      }
+    });
+    candidates
+      .sort((a, b) => b.length - a.length)
+      .forEach((c) => mentionPatterns.push(escapeRegex(c)));
+  }
+
+  const mentionAlt = mentionPatterns.length > 0
+    ? `${mentionPatterns.join('|')}|@[\\w\\u00C0-\\u1EF9.]+`
+    : '@[\\w\\u00C0-\\u1EF9.]+';
+
+  const tokenRegex = new RegExp(
+    `(\\*\\*[^*]+\\*\\*|\\*[^*]+\\*|\`[^\`]+\`|\\[[^\\]]+\\]\\([^)]+\\)|${mentionAlt})`,
+    'gi'
+  );
   const parts = text.split(tokenRegex);
 
   return parts.map((part, index) => {
@@ -292,8 +336,25 @@ function renderInlineMarkdown(text: string) {
 
     // Mention: @user
     if (part.startsWith('@') && part.length > 1) {
+      const normalizedMention = part.slice(1).trim().toLowerCase();
+      const matchedUser = Array.isArray(taggedUsers)
+        ? taggedUsers.find((u) => {
+            const nameMatch = u.fullName && u.fullName.trim().toLowerCase() === normalizedMention;
+            const handleMatch =
+              u.handle && u.handle.trim().replace(/^@/, '').toLowerCase() === normalizedMention;
+            return Boolean(nameMatch || handleMatch);
+          })
+        : undefined;
+
       return (
-        <Text key={index} style={styles.mentionText}>
+        <Text
+          key={index}
+          style={styles.mentionText}
+          onPress={
+            matchedUser?.id && onPressMention
+              ? () => onPressMention(Number(matchedUser.id))
+              : undefined
+          }>
           {part}
         </Text>
       );

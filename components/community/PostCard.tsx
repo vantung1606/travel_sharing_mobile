@@ -7,7 +7,13 @@ import { FeedVideoPlayer } from '@/components/community/FeedVideoPlayer';
 import { ItineraryAttachCard } from '@/components/community/ItineraryAttachCard';
 import { PostMedia } from '@/components/community/PostMedia';
 import { RichPostText } from '@/components/community/RichTextToolbar';
-import { formatCount, getPostCommentCount, getPostImages } from '@/components/community/communityUtils';
+import {
+  displayPostContent,
+  formatCount,
+  getPostCommentCount,
+  getPostImages,
+  shouldShowPostTitle,
+} from '@/components/community/communityUtils';
 import { DS_COLOR, DS_RADIUS, DS_TYPE } from '@/constants/DesignSystem';
 import { PostItem } from '@/src/services/api';
 import { getUserTier } from '@/src/utils/tierSystem';
@@ -28,6 +34,7 @@ interface PostCardProps {
   cloningItinerary?: boolean;
   currentUserId?: number | null;
   onPressAuthor?: () => void;
+  onPressUser?: (userId: number) => void;
   onToggleFollow?: () => void;
   onToggleLike: () => void;
   onPressLikers?: () => void;
@@ -61,6 +68,7 @@ export function PostCard({
   cloningItinerary,
   currentUserId,
   onPressAuthor,
+  onPressUser,
   onToggleFollow,
   onToggleLike,
   onPressLikers,
@@ -88,22 +96,12 @@ export function PostCard({
   const isFriends = visibilityUpper === 'FRIENDS';
   const isPending = post.status === 'PENDING_REVIEW';
   const itineraryTitle = post.itineraryTitle || post.sharedPost?.itineraryTitle || '';
-  const rawContent = post.content || '';
-  const stubShare = Boolean(
-    itineraryTitle &&
-      /^chia sẻ lịch trình:\s*/i.test(rawContent.trim()) &&
-      rawContent.trim().replace(/^chia sẻ lịch trình:\s*/i, '').toLowerCase() === itineraryTitle.trim().toLowerCase()
-  );
-  const content = stubShare ? '' : rawContent;
+  const content = displayPostContent(post.content, itineraryTitle);
   const canTruncate = content.length > READ_MORE_THRESHOLD;
   const shownContent = canTruncate && !expanded ? `${content.slice(0, READ_MORE_THRESHOLD).trimEnd()}...` : content;
   const authorTier = getUserTier({ tier: post.authorTier, authorTier: post.authorTier });
   const locationText = post.locationTag || post.locationName;
-  const showTitle = Boolean(
-    post.title &&
-      post.title.trim() &&
-      post.title.trim().toLowerCase() !== itineraryTitle.trim().toLowerCase()
-  );
+  const showTitle = shouldShowPostTitle(post.title, itineraryTitle);
 
   return (
     <View style={styles.card}>
@@ -218,6 +216,8 @@ export function PostCard({
           {content ? (
             <RichPostText
               content={shownContent}
+              taggedUsers={post.taggedUsers}
+              onPressMention={onPressUser}
               style={
                 !showTitle && content.length <= 120
                   ? styles.shortContent
@@ -287,7 +287,13 @@ export function PostCard({
               {post.sharedPost.title}
             </Text>
           ) : null}
-          <RichPostText content={post.sharedPost.content} style={styles.sharedContent} numberOfLines={3} />
+          <RichPostText
+            content={post.sharedPost.content}
+            taggedUsers={post.sharedPost.taggedUsers}
+            onPressMention={onPressUser}
+            style={styles.sharedContent}
+            numberOfLines={3}
+          />
           {(() => {
             const sharedImg =
               post.sharedPost.imageUrl ||

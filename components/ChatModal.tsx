@@ -7,6 +7,7 @@ import React, {
 } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Animated,
   Dimensions,
   FlatList,
@@ -25,6 +26,7 @@ import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import * as ImagePicker from 'expo-image-picker';
+import * as Clipboard from 'expo-clipboard';
 import { Text, TextInput } from '@/components/Themed';
 import { WF_COLORS } from '@/constants/Colors';
 import { useRouter } from 'expo-router';
@@ -1429,6 +1431,32 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
     }
   };
 
+  const handleLongPressMessage = (message: ChatMessage) => {
+    const canCopy = Boolean(message.content && message.messageType !== 'IMAGE' && message.messageType !== 'VIDEO' && message.messageType !== 'AUDIO' && message.messageType !== 'FILE');
+    const canDelete = Boolean(activeRoom && message.isMe && !message.isPending && !message.isFailed && message.id != null);
+    if (!canCopy && !canDelete) return;
+
+    const buttons: any[] = [];
+    if (canCopy) {
+      buttons.push({
+        text: 'Sao chép',
+        onPress: async () => {
+          await Clipboard.setStringAsync(String(message.content || ''));
+          showToast({ kind: 'success', title: 'Đã sao chép tin nhắn' });
+        },
+      });
+    }
+    if (canDelete) {
+      buttons.push({
+        text: 'Xóa tin nhắn',
+        style: 'destructive',
+        onPress: () => void handleDeleteMessage(message),
+      });
+    }
+    buttons.push({ text: 'Hủy', style: 'cancel' });
+    Alert.alert('Tùy chọn tin nhắn', undefined, buttons);
+  };
+
   const deletingMessageIdsRef = useRef(new Set<string>());
   const handleDeleteMessage = async (message: ChatMessage) => {
     if (!activeRoom || !message.isMe || message.isPending || message.isFailed || message.id == null) return;
@@ -1854,11 +1882,11 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
 
           <TouchableOpacity
             activeOpacity={1}
-            disabled={!isMe || message.isPending || message.isFailed || message.id == null}
-            onLongPress={() => void handleDeleteMessage(message)}
+            disabled={message.isPending || message.isFailed || message.id == null}
+            onLongPress={() => handleLongPressMessage(message)}
             delayLongPress={380}
-            accessibilityRole={isMe ? 'button' : undefined}
-            accessibilityLabel={isMe ? 'Nhấn giữ để xóa tin nhắn này' : undefined}
+            accessibilityRole="button"
+            accessibilityLabel="Nhấn giữ để sao chép hoặc xóa tin nhắn"
             style={[
               styles.bubble,
               isMe ? styles.bubbleMe : styles.bubbleOther,

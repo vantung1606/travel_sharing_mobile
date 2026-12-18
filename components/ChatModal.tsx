@@ -46,6 +46,7 @@ import { chatSocket, chatUiState } from '@/src/services/chatSocket';
 import { getItineraryDayCount } from '@/src/utils/itinerary';
 import { resolveAppRoute } from '@/src/utils/appRoutes';
 import { readSharedLink } from '@/src/services/inAppShare';
+import { ChatLinkMessage } from '@/components/chat/ChatLinkMessage';
 import { AiRichMessageBubble } from './chat/AiRichMessageBubble';
 import { ItineraryDetailModal } from './ItineraryDetailModal';
 import { UserProfileModal } from './UserProfileModal';
@@ -1706,6 +1707,19 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
         const route = resolveAppRoute(sharedLink.url);
         if (route) { onClose(); router.push(route as any); }
       }}><FontAwesome name="share-square-o" size={20} color={isMe ? '#FFFFFF' : WF_COLORS.primary} /><Text style={[styles.attachmentTitle, isMe && styles.attachmentTextMe]}>{sharedLink.title}</Text></TouchableOpacity>;
+    }
+
+    if (/https?:\/\/[^\s<>"']+/i.test(String(message.content || ''))) {
+      return (
+        <ChatLinkMessage
+          content={message.content}
+          isMe={isMe}
+          onNavigateInApp={(route) => {
+            onClose();
+            router.push(route as any);
+          }}
+        />
+      );
     }
 
     return (

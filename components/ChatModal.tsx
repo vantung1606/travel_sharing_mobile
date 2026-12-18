@@ -47,6 +47,45 @@ import { getItineraryDayCount } from '@/src/utils/itinerary';
 import { resolveAppRoute } from '@/src/utils/appRoutes';
 import { readSharedLink } from '@/src/services/inAppShare';
 import { ChatLinkMessage } from '@/components/chat/ChatLinkMessage';
+
+const ExpandableTextBubble: React.FC<{ content: string; isMe: boolean }> = ({ content, isMe }) => {
+  const [expanded, setExpanded] = useState(false);
+  const text = String(content || '');
+  const lineCount = text.split('\n').length;
+  const isLong = text.length > 420 || lineCount > 6;
+
+  const displayText = !isLong || expanded
+    ? text
+    : (lineCount > 6 && text.split('\n').slice(0, 6).join('\n').length <= 420
+        ? text.split('\n').slice(0, 6).join('\n')
+        : text.slice(0, 420).trimEnd()) + '...';
+
+  return (
+    <View>
+      <Text style={[styles.bubbleText, isMe ? styles.bubbleTextMe : styles.bubbleTextOther]}>
+        {displayText}
+      </Text>
+      {isLong && (
+        <TouchableOpacity
+          activeOpacity={0.75}
+          onPress={() => setExpanded((prev) => !prev)}
+          style={{ marginTop: 4 }}
+        >
+          <Text
+            style={{
+              fontSize: 12,
+              fontWeight: '700',
+              textDecorationLine: 'underline',
+              color: isMe ? '#FEF3C7' : WF_COLORS.primary,
+            }}
+          >
+            {expanded ? 'Thu gọn' : 'Xem thêm'}
+          </Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+};
 import { AiRichMessageBubble } from './chat/AiRichMessageBubble';
 import { ItineraryDetailModal } from './ItineraryDetailModal';
 import { UserProfileModal } from './UserProfileModal';
@@ -1722,11 +1761,7 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
       );
     }
 
-    return (
-      <Text style={[styles.bubbleText, isMe ? styles.bubbleTextMe : styles.bubbleTextOther]}>
-        {message.content}
-      </Text>
-    );
+    return <ExpandableTextBubble content={message.content} isMe={isMe} />;
   };
 
   const renderChatItem = ({ item }: { item: ChatListItem }) => {

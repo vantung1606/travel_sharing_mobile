@@ -47,10 +47,10 @@ export const TOPIC_FILTERS: { key: TopicKey; label: string; icon: string; badge?
   { key: 'checkin', label: 'Check-in', icon: 'map-marker', badge: '📍' },
   { key: 'itinerary', label: 'Lịch trình', icon: 'map-o', badge: 'Tour' },
   { key: 'video', label: 'Video', icon: 'play-circle-o', badge: 'Video' },
-  { key: 'food', label: 'Ẩm thực', icon: 'cutlery' },
-  { key: 'adventure', label: 'Phượt', icon: 'fire' },
-  { key: 'beach', label: 'Biển đảo', icon: 'sun-o' },
-  { key: 'culture', label: 'Văn hóa', icon: 'book' },
+  { key: 'food', label: 'Ẩm thực & Check-in', icon: 'cutlery' },
+  { key: 'adventure', label: 'Phượt & Khám phá', icon: 'fire' },
+  { key: 'beach', label: 'Biển đảo & Nghỉ dưỡng', icon: 'sun-o' },
+  { key: 'culture', label: 'Văn hóa & Lịch sử', icon: 'book' },
 ];
 
 export const TRAVEL_HASHTAGS: { key: string; label: string }[] = [
@@ -97,10 +97,10 @@ const HASHTAG_KEYWORDS: Record<string, string[]> = {
 };
 
 const TOPIC_KEYWORDS: Record<Exclude<TopicKey, 'all' | 'video' | 'itinerary' | 'checkin'>, string[]> = {
-  food: ['am thuc', 'an uong', 'quan an', 'dac san', 'food', 'check-in', 'checkin'],
-  adventure: ['phuot', 'trekking', 'leo nui', 'kham pha', 'mao hiem', 'xe may'],
-  beach: ['bien', 'dao', 'nghi duong', 'resort', 'beach', 'bai bien'],
-  culture: ['van hoa', 'lich su', 'di san', 'bao tang', 'chua', 'den', 'lang nghe'],
+  food: ['am thuc'],
+  adventure: ['phuot', 'kham pha'],
+  beach: ['bien', 'nghi duong'],
+  culture: ['van hoa', 'lich su'],
 };
 
 /** Tìm kiếm không dấu trên tiêu đề, nội dung, địa điểm, chủ đề, hashtag, tác giả. */
@@ -133,10 +133,8 @@ export function matchesTopic(post: PostItem, topic: TopicKey): boolean {
   if (topic === 'itinerary') return hasItinerary(post);
   if (topic === 'checkin') return !!post.placeId || !!post.placeName || !!post.sharedPost?.placeId;
   const words = TOPIC_KEYWORDS[topic];
-  const haystack = normalizeVi(
-    [post.title, post.content, post.category, post.locationTag, post.locationName, post.placeName].filter(Boolean).join(' ')
-  );
-  return words.some((w) => haystack.includes(w));
+  const categoryText = normalizeVi(post.category || post.sharedPost?.category || '');
+  return words.some((w) => categoryText.includes(w));
 }
 
 export function matchesHashtag(post: PostItem, key: string): boolean {

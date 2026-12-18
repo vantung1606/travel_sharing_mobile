@@ -41,34 +41,33 @@ export function CommunityStoriesReel({
   const itemWidth = isSmall ? 54 : 58;
   const [failedImages, setFailedImages] = React.useState<Record<string, boolean>>({});
 
-  // Ưu tiên dữ liệu thống kê toàn hệ thống & toàn thời gian từ Backend (/posts/top-locations)
-  const realLocationStories = useMemo<StoryTopic[]>(() => {
+  // Ưu tiên dữ liệu thống kê tác giả nổi bật toàn hệ thống từ Backend (/posts/top-creators)
+  const realCreatorStories = useMemo<StoryTopic[]>(() => {
     if (Array.isArray(topLocations) && topLocations.length > 0) {
       return topLocations;
     }
     if (!Array.isArray(posts) || posts.length === 0) return [];
     const map = new Map<string, StoryTopic>();
     posts.forEach((p) => {
-      const loc = (p.locationTag || p.locationName || '').trim();
-      if (!loc || loc.toLowerCase() === 'việt nam') return;
-      const img =
-        (Array.isArray(p.images) && p.images.length > 0 ? p.images[0] : null) ||
-        p.coverImage ||
-        p.imageUrl ||
-        null;
-      const existing = map.get(loc);
+      if (p.sharedPost) return;
+      const authorId = p.authorId;
+      const fullName = (p.authorName || '').trim();
+      if (!authorId || !fullName) return;
+      const key = String(authorId);
+      const avatar = p.authorAvatar || null;
+      const existing = map.get(key);
       if (!existing) {
-        map.set(loc, {
-          id: loc,
-          label: loc,
-          query: loc,
+        map.set(key, {
+          id: key,
+          label: fullName,
+          query: key,
           count: 1,
-          imageUrl: img,
+          imageUrl: avatar,
         });
       } else {
         existing.count = (existing.count || 0) + 1;
-        if (!existing.imageUrl && img) {
-          existing.imageUrl = img;
+        if (!existing.imageUrl && avatar) {
+          existing.imageUrl = avatar;
         }
       }
     });
@@ -77,7 +76,7 @@ export function CommunityStoriesReel({
       .slice(0, 10);
   }, [topLocations, posts]);
 
-  const storiesToDisplay = realLocationStories.slice(0, 5);
+  const storiesToDisplay = realCreatorStories.slice(0, 10);
   const isAllSelected = !selectedQuery.trim();
 
   return (
@@ -115,11 +114,12 @@ export function CommunityStoriesReel({
           </Text>
         </TouchableOpacity>
 
-        {/* Danh sách địa điểm dựa theo lượt bài đăng thực tế */}
+        {/* Danh sách tác giả nổi bật dựa theo số bài đăng thực tế */}
         {storiesToDisplay.map((story) => {
           const isSelected =
             Boolean(selectedQuery.trim()) &&
-            selectedQuery.toLowerCase().includes(story.query.toLowerCase());
+            selectedQuery.trim() === String(story.query).trim();
+          const initialChar = (story.label || 'W').trim().charAt(0).toUpperCase();
 
           return (
             <TouchableOpacity
@@ -132,7 +132,7 @@ export function CommunityStoriesReel({
               }
               style={[styles.storyItem, { width: itemWidth }]}
               accessibilityRole="button"
-              accessibilityLabel={`Xem bài viết tại ${story.label}`}>
+              accessibilityLabel={`Xem bài viết của ${story.label}`}>
               <View style={{ position: 'relative' }}>
                 <View
                   style={[
@@ -154,7 +154,9 @@ export function CommunityStoriesReel({
                       />
                     ) : (
                       <View style={styles.fallbackAvatar}>
-                        <FontAwesome name="map-marker" size={20} color="#B45309" />
+                        <Text style={{ fontSize: 16, fontWeight: '800', color: '#B45309' }}>
+                          {initialChar}
+                        </Text>
                       </View>
                     )}
                   </View>

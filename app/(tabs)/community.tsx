@@ -81,21 +81,22 @@ export default function CommunityScreen() {
   const [loadingSaved, setLoadingSaved] = useState(false);
   const [myPosts, setMyPosts] = useState<PostItem[] | null>(null);
   const [loadingMy, setLoadingMy] = useState(false);
-  const [systemTopLocations, setSystemTopLocations] = useState<StoryTopic[]>([]);
+  const [systemTopCreators, setSystemTopCreators] = useState<StoryTopic[]>([]);
+  const [selectedCreatorId, setSelectedCreatorId] = useState<string>('');
 
   useEffect(() => {
     let cancelled = false;
     postApi
-      .getTopLocations(10)
+      .getTopCreators(10)
       .then((items) => {
         if (!cancelled && Array.isArray(items) && items.length > 0) {
-          setSystemTopLocations(
+          setSystemTopCreators(
             items.map((item) => ({
-              id: item.id || item.location,
-              label: item.location,
-              query: item.location,
+              id: String(item.id),
+              label: item.fullName || 'Du khách',
+              query: String(item.id),
               count: item.count,
-              imageUrl: item.image || null,
+              imageUrl: item.avatar || null,
             }))
           );
         }
@@ -204,7 +205,7 @@ export default function CommunityScreen() {
   // Trì hoãn từ khoá tìm kiếm để không lọc lại toàn bộ feed sau mỗi ký tự.
   const deferredSearch = useDeferredValue(search);
   const clientFiltering =
-    scope !== 'all' || topic !== 'all' || hashtag !== 'all' || !!deferredSearch.trim() || sort !== 'newest';
+    scope !== 'all' || topic !== 'all' || hashtag !== 'all' || !!deferredSearch.trim() || sort !== 'newest' || !!selectedCreatorId;
 
   // ── Meta helpers ──────────────────────────────────────────
   const initMeta = useCallback((list: PostItem[]) => {
@@ -406,8 +407,11 @@ export default function CommunityScreen() {
       followingIds,
       currentUserId: session?.id ?? null,
     });
-    return hiddenIds.size ? filtered.filter((p) => !hiddenIds.has(p.id)) : filtered;
-  }, [scope, clientFiltering, savedPosts, myPosts, fullPosts, pagedPosts, topic, hashtag, deferredSearch, sort, followingIds, session?.id, hiddenIds]);
+    const byCreator = selectedCreatorId
+      ? filtered.filter((p) => String(p.authorId || '') === selectedCreatorId)
+      : filtered;
+    return hiddenIds.size ? byCreator.filter((p) => !hiddenIds.has(p.id)) : byCreator;
+  }, [scope, clientFiltering, savedPosts, myPosts, fullPosts, pagedPosts, topic, hashtag, deferredSearch, sort, followingIds, session?.id, hiddenIds, selectedCreatorId]);
 
   const listBusy = loading || (scope === 'saved' && loadingSaved) || (scope === 'mine' && loadingMy);
 
@@ -979,12 +983,12 @@ export default function CommunityScreen() {
           <>
             <CommunityStoriesReel
               posts={fullPosts ?? pagedPosts}
-              topLocations={systemTopLocations}
-              selectedQuery={search}
+              topLocations={systemTopCreators}
+              selectedQuery={selectedCreatorId}
               currentUserAvatar={session?.avatarUrl}
               onCreatePress={openCreate}
               onSelectTopic={(story: StoryTopic) => {
-                setSearch(story.query);
+                setSelectedCreatorId(story.query);
                 scrollRef.current?.scrollToOffset({ offset: 0, animated: true });
               }}
             />

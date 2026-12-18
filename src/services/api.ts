@@ -690,6 +690,17 @@ export const postApi = {
     }
   },
 
+  async getTopCreators(limit = 10): Promise<Array<{ id: number; fullName: string; handle?: string; avatar?: string | null; count: number }>> {
+    try {
+      const res = await apiClient.get<ApiResponse<Array<{ id: number; fullName: string; handle?: string; avatar?: string | null; count: number }>>>('/posts/top-creators', {
+        params: { limit },
+      });
+      return Array.isArray(res.data?.data) ? res.data.data : [];
+    } catch {
+      return [];
+    }
+  },
+
   async getCommunityPosts(params?: { category?: string; keyword?: string; placeId?: number }): Promise<PostItem[]> {
     const res = await apiClient.get<ApiResponse<PostItem[] | { items?: PostItem[]; content?: PostItem[] }>>('/posts', { params });
     return unwrapList<PostItem>(res.data.data).map(normalizePost);

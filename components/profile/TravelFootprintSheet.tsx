@@ -177,7 +177,7 @@ function TravelFootprintContent({ onClose }: Pick<TravelFootprintSheetProps, 'on
 
   return (
     <Modal visible animationType="slide" transparent onRequestClose={close}>
-      <KeyboardAvoidingView style={[styles.overlay, { paddingTop: insets.top + 16 }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={[styles.overlay, { paddingTop: insets.top + 16 }]} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={[styles.sheet, { paddingBottom: insets.bottom }]}>
           <View style={styles.header}>
             <View style={styles.headerText}>

@@ -1,23 +1,26 @@
 import { useEffect, useState } from 'react';
 import { Keyboard, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /**
  * Chiều cao bàn phím cho composer trong RN Modal.
- * KeyboardAvoidingView thường không chạy trong Modal; Android resize cũng không
- * thu cửa sổ modal — cần paddingBottom thủ công.
+ * Android Dialog/Modal không tự resize theo adjustResize nên cần paddingBottom,
+ * trừ đi insets.bottom để không bị đẩy quá cao.
  */
 export function useModalKeyboardLift(enabled: boolean): number {
   const [lift, setLift] = useState(0);
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
-    // Android tự xử lý resize bàn phím mặc định; chỉ iOS cần cộng paddingBottom trong Modal.
-    if (!enabled || Platform.OS !== 'ios') {
+    if (!enabled) {
       setLift(0);
       return;
     }
 
     const apply = (height?: number) => {
-      setLift(Math.max(0, Math.round(height || 0)));
+      const raw = Math.round(height || 0);
+      const adjusted = Platform.OS === 'android' ? raw - insets.bottom : raw;
+      setLift(Math.max(0, adjusted));
     };
 
     const showSub = Keyboard.addListener(
@@ -41,7 +44,7 @@ export function useModalKeyboardLift(enabled: boolean): number {
       hideSub.remove();
       didHideSub?.remove();
     };
-  }, [enabled]);
+  }, [enabled, insets.bottom]);
 
   return lift;
 }

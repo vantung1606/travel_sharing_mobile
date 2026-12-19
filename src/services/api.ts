@@ -110,6 +110,7 @@ export interface PlaceItem {
   longitude?: number | null;
   isVerifiedHost?: boolean;
   isFeatured?: boolean;
+  featuredBadge?: string;
   status?: string;
   featuredOrder?: number;
   ownerName?: string;
@@ -164,6 +165,7 @@ function mapPlace(raw: any): PlaceItem {
     longitude: raw?.longitude != null ? Number(raw.longitude) : null,
     isVerifiedHost: Boolean(raw?.isVerifiedHost),
     isFeatured: Boolean(raw?.isFeatured),
+    featuredBadge: raw?.featuredBadge || undefined,
     status: raw?.status,
     featuredOrder: raw?.featuredOrder != null ? Number(raw.featuredOrder) : undefined,
     ownerName: raw?.ownerName,

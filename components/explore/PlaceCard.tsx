@@ -35,6 +35,18 @@ interface PlaceCardProps {
   onToggleSave: () => void;
 }
 
+/** Rút gọn nhãn cho băng rôn chéo ở góc ảnh (đồng bộ với Web). */
+function getRibbonLabel(badge?: string): string {
+  if (!badge) return 'NỔI BẬT';
+  const clean = badge.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').trim();
+  const lower = clean.toLowerCase();
+  if (lower.includes('xu hướng')) return 'XU HƯỚNG';
+  if (lower.includes('check-in') || lower.includes('checkin')) return 'CHECK-IN';
+  if (lower.includes('hot')) return 'HOT';
+  if (clean.length > 0 && clean.length <= 10) return clean.toUpperCase();
+  return 'NỔI BẬT';
+}
+
 /**
  * Card địa điểm: ảnh 88×88 bo tròn bên trái, thông tin nổi bật, tag giá bắt mắt bên phải.
  */
@@ -54,6 +66,13 @@ export function PlaceCard({ place, saved, saving = false, onPress, onToggleSave 
         style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
         <View style={[styles.thumbWrapper, isSmallScreen && { width: 80, height: 80, borderRadius: 14 }]}>
           <PlaceImage place={place} style={styles.thumb} />
+          {place.isFeatured ? (
+            <View style={styles.cornerRibbon} pointerEvents="none">
+              <Text style={styles.cornerRibbonText} numberOfLines={1}>
+                {getRibbonLabel(place.featuredBadge)}
+              </Text>
+            </View>
+          ) : null}
           {place.category ? (
             <View style={styles.thumbCategoryBadge}>
               <Text style={styles.thumbCategoryText} numberOfLines={1}>
@@ -153,7 +172,7 @@ export function FeaturedPlaceCard({ place, onPress }: FeaturedPlaceCardProps) {
       <View style={styles.heroTopRow}>
         <View style={styles.heroBadge}>
           <FontAwesome name="star" size={11} color="#FEF08A" style={{ marginRight: 4 }} />
-          <Text style={styles.heroBadgeText}>NỔI BẬT</Text>
+          <Text style={styles.heroBadgeText}>{getRibbonLabel(place.featuredBadge)}</Text>
         </View>
         {place.category ? (
           <View style={styles.heroCategoryPill}>
@@ -449,5 +468,24 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: '800',
     color: '#FFFFFF',
+  },
+  cornerRibbon: {
+    position: 'absolute',
+    top: 10,
+    left: -26,
+    width: 92,
+    backgroundColor: '#EA580C',
+    paddingVertical: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    transform: [{ rotate: '-45deg' }],
+    zIndex: 10,
+  },
+  cornerRibbonText: {
+    fontSize: 8,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
   },
 });

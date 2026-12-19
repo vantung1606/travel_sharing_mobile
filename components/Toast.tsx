@@ -198,14 +198,14 @@ export function ToastHost({ enabled = true }: { enabled?: boolean }) {
   const iconName = toast.icon || config.icon;
 
   return (
-    <View pointerEvents="box-none" style={[styles.host, { top: insets.top + 10 }]}>
+    <View pointerEvents="box-none" style={[styles.host, { top: insets.top + 6 }]}>
       <Animated.View
         style={[styles.wrap, { opacity, transform: [{ translateY }] }]}
         accessibilityRole="alert"
         accessibilityLabel={`${toast.title}${toast.message ? `. ${toast.message}` : ''}`}>
         <TouchableOpacity activeOpacity={0.92} onPress={hide} style={styles.card}>
           <View style={[styles.iconBadge, { backgroundColor: config.accent }]}>
-            <FontAwesome name={iconName as any} size={13} color="#FFFDF8" />
+            <FontAwesome name={iconName as any} size={10} color="#FFFDF8" />
           </View>
 
           <View style={styles.body}>
@@ -213,7 +213,7 @@ export function ToastHost({ enabled = true }: { enabled?: boolean }) {
               {toast.title}
             </Text>
             {toast.message ? (
-              <Text style={styles.message} numberOfLines={2}>
+              <Text style={styles.message} numberOfLines={1}>
                 {toast.message}
               </Text>
             ) : null}
@@ -242,51 +242,54 @@ export function ToastHost({ enabled = true }: { enabled?: boolean }) {
 const styles = StyleSheet.create({
   host: {
     position: 'absolute',
-    left: 14,
-    right: 14,
+    left: 24,
+    right: 24,
+    alignItems: 'center',
     zIndex: 99999,
     elevation: 99999,
   },
   wrap: {
-    borderRadius: 20,
+    maxWidth: 310,
+    alignSelf: 'center',
+    borderRadius: 14,
     backgroundColor: '#0F172A',
-    elevation: 6,
+    elevation: 4,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.15,
-    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.14,
+    shadowRadius: 8,
   },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderRadius: 20,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 14,
     overflow: 'hidden',
   },
   iconBadge: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
+    marginRight: 8,
   },
   body: {
-    flex: 1,
+    flexShrink: 1,
   },
   title: {
-    fontSize: 13.5,
-    fontWeight: '800',
+    fontSize: 11.5,
+    fontWeight: '700',
     color: '#FFFDF8',
-    letterSpacing: 0.2,
+    letterSpacing: 0.1,
     fontFamily: SERIF_FONT,
   },
   message: {
-    fontSize: 12,
+    fontSize: 10.5,
     color: 'rgba(226, 232, 240, 0.78)',
-    lineHeight: 17,
-    marginTop: 3,
+    lineHeight: 14,
+    marginTop: 1,
     fontFamily: SERIF_FONT,
   },
   progressTrack: {
@@ -294,10 +297,10 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    height: 2.5,
+    height: 1.5,
     backgroundColor: 'rgba(255, 255, 255, 0.07)',
   },
   progressBar: {
-    height: 2.5,
+    height: 1.5,
   },
 });

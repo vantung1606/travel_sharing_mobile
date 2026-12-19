@@ -369,9 +369,8 @@ export default function TabLayout() {
       // Cập nhật số thông báo chưa đọc ngay lập tức
       setUnreadNotifCount((prev) => prev + 1);
 
-      // Không hiển thị Toast nếu là tin nhắn chat và đang mở modal Chat
-      const isChatNotif = notification.type === 'CHAT_MESSAGE';
-      if (isChatNotif && (chatUiState.isChatOpen || isChatOpen)) {
+      // Không hiển thị popup Toast làm phiền khi người dùng đang ở trong cuộc trò chuyện
+      if (chatUiState.isChatOpen || isChatOpen) {
         return;
       }
 

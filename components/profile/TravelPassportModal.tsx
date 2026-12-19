@@ -50,8 +50,8 @@ export function TravelPassportModal({
   const insets = useSafeAreaInsets();
   const [copied, setCopied] = useState(false);
 
-  const profileParam = encodeURIComponent(String(handle || userId || ''));
-  const profileUrl = `https://wayfare.up.railway.app/profile?user=${profileParam}`;
+  const profileParam = encodeURIComponent(String(userId ?? ''));
+  const profileUrl = `https://wayfare.up.railway.app/community?user=${profileParam}`;
   const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=10&color=0f172a&bgcolor=ffffff&data=${encodeURIComponent(profileUrl)}`;
 
   const handleCopyLink = async () => {

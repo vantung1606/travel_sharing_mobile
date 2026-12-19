@@ -528,7 +528,7 @@ export function AddPlaceModal({ visible, onClose, onPlaceCreated }: AddPlaceModa
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.overlay}>
-        <View style={[styles.sheet, { paddingTop: Math.max(insets.top, 8) + 4 }]}>
+        <View style={[styles.sheet, { paddingTop: Platform.OS === 'android' ? 8 : Math.max(insets.top, 8) + 4 }]}>
           {/* Header */}
           <View style={styles.header}>
             <TouchableOpacity style={styles.headerBtn} onPress={onClose} accessibilityLabel="Đóng">

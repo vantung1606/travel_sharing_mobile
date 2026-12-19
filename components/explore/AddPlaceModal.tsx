@@ -21,6 +21,7 @@ import { showToast } from '@/components/Toast';
 import { WF_PAPER } from '@/constants/Colors';
 import { SERIF_FONT } from '@/constants/Typography';
 import { CreatePlacePayload, placeApi, PlaceItem, uploadApi } from '@/src/services/api';
+import { CATEGORY_FILTERS } from '@/components/explore/exploreFilters';
 
 interface AddPlaceModalProps {
   visible: boolean;
@@ -28,16 +29,10 @@ interface AddPlaceModalProps {
   onPlaceCreated: (place: PlaceItem) => void;
 }
 
-const CATEGORY_ITEMS = [
-  { id: 'Danh Lam & Thắng Cảnh', label: 'Thắng Cảnh' },
-  { id: 'Biển Đảo & Nghỉ Dưỡng', label: 'Biển Đảo' },
-  { id: 'Cà Phê', label: 'Cà Phê' },
-  { id: 'Ẩm Thực & Đặc Sản', label: 'Ẩm Thực' },
-  { id: 'Di Sản & Văn Hóa', label: 'Di Sản Văn Hóa' },
-  { id: 'Homestay & Khách Sạn', label: 'Homestay' },
-  { id: 'Cắm Trại & Hoạt Động', label: 'Cắm Trại & Phượt' },
-  { id: 'Núi Rừng & Mây Ngàn', label: 'Núi Rừng' },
-];
+const CATEGORY_ITEMS = CATEGORY_FILTERS.map((cat) => ({
+  id: cat.label,
+  label: cat.short,
+}));
 
 const POPULAR_CITIES = [
   'Đà Lạt',

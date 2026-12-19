@@ -33,6 +33,7 @@ import { getPostImages } from '@/components/community/communityUtils';
 import { BadgesModal } from '@/components/profile/BadgesModal';
 import { TravelFootprintSheet } from '@/components/profile/TravelFootprintSheet';
 import { SettingsSheet } from '@/components/profile/SettingsSheet';
+import { TravelPassportModal } from '@/components/profile/TravelPassportModal';
 import { Text, TextInput } from '@/components/Themed';
 import { ToastHost, showToast } from '@/components/Toast';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
@@ -117,6 +118,7 @@ export default function ProfileScreen() {
 
   // Settings Sheet & Badges Modal
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
+  const [isPassportOpen, setIsPassportOpen] = useState<boolean>(false);
   const [badgesModalVisible, setBadgesModalVisible] = useState<boolean>(false);
   const [badgesInitialTab, setBadgesInitialTab] = useState<'badges' | 'dna'>('badges');
   const [footprintVisible, setFootprintVisible] = useState(false);
@@ -1048,6 +1050,15 @@ export default function ProfileScreen() {
                     </TouchableOpacity>
 
                     <TouchableOpacity
+                      onPress={() => setIsPassportOpen(true)}
+                      style={[styles.settingsCogBtn, isSmallScreen && { width: 28, height: 28, borderRadius: 14 }]}
+                      activeOpacity={0.8}
+                      accessibilityLabel="Chia sẻ hồ sơ"
+                    >
+                      <FontAwesome name="share-alt" size={isSmallScreen ? 13 : 14} color={DS_COLOR.ink} />
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
                       onPress={() => setIsSettingsOpen(true)}
                       style={[styles.settingsCogBtn, isSmallScreen && { width: 28, height: 28, borderRadius: 14 }]}
                       activeOpacity={0.8}
@@ -1567,6 +1578,21 @@ export default function ProfileScreen() {
         visible={Boolean(selectedUserIdForModal)}
         userId={selectedUserIdForModal}
         onClose={() => setSelectedUserIdForModal(null)}
+      />
+
+      {/* Travel Passport Share Modal */}
+      <TravelPassportModal
+        visible={isPassportOpen}
+        onClose={() => setIsPassportOpen(false)}
+        userId={profileData?.id ?? user?.id}
+        fullName={displayName}
+        handle={profileData?.handle || user?.handle}
+        avatarUrl={profileData?.avatarUrl || user?.avatarUrl}
+        location={profileData?.address}
+        tierName={currentTier.name}
+        followersCount={profileData?.followersCount ?? 0}
+        itinerariesCount={profileData?.itineraries?.length ?? 0}
+        postsCount={profileData?.posts?.length ?? 0}
       />
 
       {/* Lightbox Modal */}

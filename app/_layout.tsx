@@ -10,6 +10,7 @@ import 'react-native-reanimated';
 import { BrandSplash } from '@/components/BrandSplash';
 import { ConfirmHost } from '@/components/ConfirmDialog';
 import { ToastHost } from '@/components/Toast';
+import { AppOverlayHost } from '@/components/ui/AppOverlay';
 import { ShareInAppModal } from '@/components/ShareInAppModal';
 import { useColorScheme } from '@/components/useColorScheme';
 import { WF_PAPER } from '@/constants/Colors';
@@ -71,6 +72,7 @@ export default function RootLayout() {
       <View style={styles.root}>
         <StatusBar style={showLaunchSplash ? 'light' : 'dark'} />
         <RootLayoutNav />
+        <AppOverlayHost />
         <ShareInAppModal />
         <ConfirmHost />
         <ToastHost />

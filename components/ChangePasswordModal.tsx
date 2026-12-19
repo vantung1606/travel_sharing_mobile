@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppOverlay } from '@/components/ui/AppOverlay';
 import { Text, TextInput } from '@/components/Themed';
 import { ToastHost, showToast } from '@/components/Toast';
 import { DS_COLOR, DS_RADIUS, DS_SPACE, DS_TOUCH, DS_TYPE } from '@/constants/DesignSystem';
@@ -92,8 +93,8 @@ function ChangePasswordForm({ onClose, onSuccess }: Omit<ChangePasswordModalProp
   };
 
   return (
-    <Modal visible animationType="fade" transparent onRequestClose={handleClose}>
-      <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    <AppOverlay visible animationType="fade" transparent onRequestClose={handleClose}>
+      <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
           contentContainerStyle={[styles.scrollContent, { paddingHorizontal: width < 380 ? 12 : 20, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}
           keyboardShouldPersistTaps="handled"
@@ -195,7 +196,7 @@ function ChangePasswordForm({ onClose, onSuccess }: Omit<ChangePasswordModalProp
         </ScrollView>
       </KeyboardAvoidingView>
       <ToastHost />
-    </Modal>
+    </AppOverlay>
   );
 }
 

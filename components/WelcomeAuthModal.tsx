@@ -13,6 +13,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { isAxiosError } from 'axios';
+import { AppOverlay } from '@/components/ui/AppOverlay';
 import { Text, TextInput } from '@/components/Themed';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
@@ -378,10 +379,10 @@ export function WelcomeAuthModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={handleRequestClose}>
+    <AppOverlay visible={visible} animationType="slide" transparent={false} onRequestClose={handleRequestClose}>
       <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        style={{ flex: 1, backgroundColor: '#FFFDF8' }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
           style={styles.container}
           contentContainerStyle={[styles.content, { paddingHorizontal: isSmallScreen ? 12 : 20, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}
@@ -960,7 +961,7 @@ export function WelcomeAuthModal({
       {/* Toast đặt ngay trong modal để thông báo không bị lớp phủ của modal che.
           Chỉ nhận hiển thị khi modal đang mở (visible). */}
       <ToastHost enabled={visible} />
-    </Modal>
+    </AppOverlay>
   );
 }
 

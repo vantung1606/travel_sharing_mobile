@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppOverlay } from '@/components/ui/AppOverlay';
 import { Text, TextInput } from '@/components/Themed';
 import { ToastHost, showToast } from '@/components/Toast';
 import { DS_COLOR, DS_RADIUS, DS_SPACE, DS_TOUCH, DS_TYPE } from '@/constants/DesignSystem';
@@ -176,8 +177,8 @@ function TravelFootprintContent({ onClose }: Pick<TravelFootprintSheetProps, 'on
   });
 
   return (
-    <Modal visible animationType="slide" transparent onRequestClose={close}>
-      <KeyboardAvoidingView style={[styles.overlay, { paddingTop: insets.top + 16 }]} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    <AppOverlay visible animationType="slide" transparent onRequestClose={close}>
+      <KeyboardAvoidingView style={[styles.overlay, { paddingTop: insets.top + 16 }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={[styles.sheet, { paddingBottom: insets.bottom }]}>
           <View style={styles.header}>
             <View style={styles.headerText}>
@@ -301,7 +302,7 @@ function TravelFootprintContent({ onClose }: Pick<TravelFootprintSheetProps, 'on
         </View>
       </KeyboardAvoidingView>
       <ToastHost />
-    </Modal>
+    </AppOverlay>
   );
 }
 

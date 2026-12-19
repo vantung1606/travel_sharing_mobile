@@ -20,6 +20,7 @@ import { POST_CATEGORIES } from '@/components/community/communityUtils';
 import { useModalKeyboardLift } from '@/src/hooks/useModalKeyboardLift';
 import { WF_PAPER } from '@/constants/Colors';
 import { SERIF_FONT } from '@/constants/Typography';
+import { AppOverlay } from '@/components/ui/AppOverlay';
 import { ToastHost, showToast } from '@/components/Toast';
 import { RichTextToolbar } from '@/components/community/RichTextToolbar';
 import { AddPlaceModal } from '@/components/explore/AddPlaceModal';
@@ -321,9 +322,9 @@ export function CreatePostModal({ visible, editingPost, initialPlaceId, onClose,
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <AppOverlay visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.overlay}>
-        <View style={[styles.sheet, { paddingTop: Platform.OS === 'android' ? 8 : Math.max(insets.top, 8) + 4 }]}>
+        <View style={[styles.sheet, { paddingTop: Math.max(insets.top, 8) + 4 }]}>
           <View style={styles.header}>
             <TouchableOpacity style={styles.headerBtn} onPress={onClose}>
               <FontAwesome name="times" size={18} color={WF_PAPER.inkSecondary} />
@@ -762,7 +763,7 @@ export function CreatePostModal({ visible, editingPost, initialPlaceId, onClose,
         {/* Thông báo trong chính modal soạn bài */}
         <ToastHost enabled={visible} />
       </View>
-    </Modal>
+    </AppOverlay>
   );
 }
 

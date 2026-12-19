@@ -95,6 +95,7 @@ import { NewChatSheet } from './chat/NewChatSheet';
 import { AnimatedRobotAvatar } from './common/AnimatedRobotAvatar';
 import { CreateGroupSheet, ManageGroupSheet } from './chat/GroupChatSheets';
 import { ConfirmHost, confirmDialog } from './ConfirmDialog';
+import { AppOverlay } from '@/components/ui/AppOverlay';
 import { ToastHost, showToast } from './Toast';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -2062,13 +2063,13 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
 
   // ── UI ────────────────────────────────────────────────────
   return (
-    <Modal
+    <AppOverlay
       visible={visible}
       animationType="slide"
       onRequestClose={activeRoom ? handleBack : handleClose}>
       <View style={styles.root}>
         {/* Header */}
-        <View style={[styles.header, { paddingTop: Platform.OS === 'android' ? 10 : insets.top + 8 }]}>
+        <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
           {activeRoom ? (
             <>
               <TouchableOpacity
@@ -2702,7 +2703,7 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
         <ConfirmHost enabled={visible} />
         <ToastHost enabled={visible} />
       </View>
-    </Modal>
+    </AppOverlay>
   );
 }
 

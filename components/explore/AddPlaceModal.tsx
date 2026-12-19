@@ -16,6 +16,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 
+import { AppOverlay } from '@/components/ui/AppOverlay';
 import { Text, TextInput } from '@/components/Themed';
 import { showToast } from '@/components/Toast';
 import { WF_PAPER } from '@/constants/Colors';
@@ -521,9 +522,9 @@ export function AddPlaceModal({ visible, onClose, onPlaceCreated }: AddPlaceModa
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <AppOverlay visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.overlay}>
-        <View style={[styles.sheet, { paddingTop: Platform.OS === 'android' ? 8 : Math.max(insets.top, 8) + 4 }]}>
+        <View style={[styles.sheet, { paddingTop: Math.max(insets.top, 8) + 4 }]}>
           {/* Header */}
           <View style={styles.header}>
             <TouchableOpacity style={styles.headerBtn} onPress={onClose} accessibilityLabel="Đóng">
@@ -537,7 +538,7 @@ export function AddPlaceModal({ visible, onClose, onPlaceCreated }: AddPlaceModa
 
           <KeyboardAvoidingView
             style={{ flex: 1 }}
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
             <ScrollView
               showsVerticalScrollIndicator={false}
@@ -897,7 +898,7 @@ export function AddPlaceModal({ visible, onClose, onPlaceCreated }: AddPlaceModa
           </KeyboardAvoidingView>
         </View>
       </View>
-    </Modal>
+    </AppOverlay>
   );
 }
 

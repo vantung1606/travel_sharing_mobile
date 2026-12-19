@@ -3,24 +3,22 @@ import { Keyboard, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /**
- * Chiều cao bàn phím cho composer trong RN Modal.
- * Android Dialog/Modal không tự resize theo adjustResize nên cần paddingBottom,
- * trừ đi insets.bottom để không bị đẩy quá cao.
+ * Chiều cao bàn phím cho composer trong overlay.
+ * Nhờ AppOverlay render trong Root Activity, Android tự resize (adjustResize)
+ * nên không cộng thêm paddingBottom trên Android; chỉ iOS cần paddingBottom thủ công.
  */
 export function useModalKeyboardLift(enabled: boolean): number {
   const [lift, setLift] = useState(0);
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
-    if (!enabled) {
+    if (!enabled || Platform.OS !== 'ios') {
       setLift(0);
       return;
     }
 
     const apply = (height?: number) => {
-      const raw = Math.round(height || 0);
-      const adjusted = Platform.OS === 'android' ? raw - insets.bottom : raw;
-      setLift(Math.max(0, adjusted));
+      setLift(Math.max(0, Math.round(height || 0)));
     };
 
     const showSub = Keyboard.addListener(

@@ -7,7 +7,6 @@ import {
   Easing,
   Image,
   Keyboard,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   StyleSheet,
@@ -17,9 +16,11 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppOverlay } from '@/components/ui/AppOverlay';
 import { Text, TextInput } from '@/components/Themed';
 import { showToast } from '@/components/Toast';
 import { DS_COLOR, DS_RADIUS, DS_SPACE, DS_TYPE } from '@/constants/DesignSystem';
+import { useModalKeyboardLift } from '@/src/hooks/useModalKeyboardLift';
 import { postApi, PostItem } from '@/src/services/api';
 import { authPrompt } from '@/src/services/authPrompt';
 import { UserSession } from '@/src/services/authStorage';
@@ -46,6 +47,7 @@ export function SharePostModal({
   onPostShared,
 }: SharePostModalProps) {
   const insets = useSafeAreaInsets();
+  const keyboardLift = useModalKeyboardLift(visible);
   const anim = useRef(new Animated.Value(0)).current;
   const [mounted, setMounted] = useState(visible);
 
@@ -158,15 +160,13 @@ export function SharePostModal({
   const translateY = anim.interpolate({ inputRange: [0, 1], outputRange: [200, 0] });
 
   return (
-    <Modal
+    <AppOverlay
       visible={mounted}
       transparent
       animationType="none"
       statusBarTranslucent
       onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}
-        style={styles.overlay}>
+      <View style={styles.overlay}>
         <Animated.View style={[styles.backdrop, { opacity: backdropOpacity }]}>
           <TouchableWithoutFeedback onPress={onClose}>
             <View style={StyleSheet.absoluteFill} />
@@ -177,7 +177,7 @@ export function SharePostModal({
           style={[
             styles.sheetContainer,
             {
-              paddingBottom: Math.max(insets.bottom, 16) + 6,
+              paddingBottom: (keyboardLift > 0 ? 8 : Math.max(insets.bottom, 16) + 6) + keyboardLift,
               transform: [{ translateY }],
             },
           ]}>
@@ -277,8 +277,8 @@ export function SharePostModal({
             <Text style={styles.repostBtnText}> Gửi trong tin nhắn</Text>
           </TouchableOpacity>
         </Animated.View>
-      </KeyboardAvoidingView>
-    </Modal>
+      </View>
+    </AppOverlay>
   );
 }
 

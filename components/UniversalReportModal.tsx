@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppOverlay } from '@/components/ui/AppOverlay';
 import { Text, TextInput } from '@/components/Themed';
 import { showToast } from '@/components/Toast';
 import { WF_PAPER } from '@/constants/Colors';
@@ -184,7 +185,7 @@ export function UniversalReportModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <AppOverlay visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.overlay}>
         <View style={[styles.sheet, { paddingTop: Math.max(insets.top, 8) + 4 }]}>
           {/* Header */}
@@ -204,7 +205,7 @@ export function UniversalReportModal({
 
           <KeyboardAvoidingView
             style={{ flex: 1 }}
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
             <ScrollView
               showsVerticalScrollIndicator={false}
@@ -314,7 +315,7 @@ export function UniversalReportModal({
           </KeyboardAvoidingView>
         </View>
       </View>
-    </Modal>
+    </AppOverlay>
   );
 }
 

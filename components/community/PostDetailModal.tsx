@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
 
+import { AppOverlay } from '@/components/ui/AppOverlay';
 import { Text, TextInput } from '@/components/Themed';
 import { ActionSheet, ActionSheetOption } from '@/components/community/ActionSheet';
 import { ImageLightbox } from '@/components/community/ImageLightbox';
@@ -385,7 +386,7 @@ export function PostDetailModal({
 };
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+    <AppOverlay visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.sheet} edges={['top']}>
         {/* Header */}
         <View style={styles.header}>
@@ -690,7 +691,7 @@ export function PostDetailModal({
         <ConfirmHost enabled={visible} />
         <ToastHost enabled={visible} />
       </SafeAreaView>
-    </Modal>
+    </AppOverlay>
   );
 }
 

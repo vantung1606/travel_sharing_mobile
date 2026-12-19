@@ -34,6 +34,7 @@ import { BadgesModal } from '@/components/profile/BadgesModal';
 import { TravelFootprintSheet } from '@/components/profile/TravelFootprintSheet';
 import { SettingsSheet } from '@/components/profile/SettingsSheet';
 import { TravelPassportModal } from '@/components/profile/TravelPassportModal';
+import { AppOverlay } from '@/components/ui/AppOverlay';
 import { Text, TextInput } from '@/components/Themed';
 import { ToastHost, showToast } from '@/components/Toast';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
@@ -1344,8 +1345,8 @@ export default function ProfileScreen() {
       />
 
       {/* ─── EDIT PROFILE MODAL ───────────────────────────────── */}
-      <Modal visible={isEditModalOpen} animationType="slide" transparent onRequestClose={closeEditProfile}>
-        <KeyboardAvoidingView style={[styles.modalOverlay, { paddingTop: insets.top + 16 }]} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <AppOverlay visible={isEditModalOpen} animationType="slide" transparent onRequestClose={closeEditProfile}>
+        <KeyboardAvoidingView style={[styles.modalOverlay, { paddingTop: insets.top + 16 }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={[styles.modalContainer, { paddingBottom: insets.bottom }]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Chỉnh Sửa Hồ Sơ</Text>
@@ -1557,7 +1558,7 @@ export default function ProfileScreen() {
           </View>
         </KeyboardAvoidingView>
         <ToastHost enabled={isEditModalOpen} />
-      </Modal>
+      </AppOverlay>
 
       {/* Follow Modal */}
       <FollowModal

@@ -77,6 +77,24 @@ export function WelcomeAuthModal({
   const [confirmPassword, setConfirmPassword] = useState<string>('');
   const [showNewPassword, setShowNewPassword] = useState<boolean>(false);
   const [countdown, setCountdown] = useState<number>(0);
+  const [registerPasswordTouched, setRegisterPasswordTouched] = useState<boolean>(false);
+  const [registerConfirmTouched, setRegisterConfirmTouched] = useState<boolean>(false);
+  const registerConfirmInputRef = useRef<React.ComponentRef<typeof NativeTextInput>>(null);
+
+  const registerPasswordChecks = [
+    { id: 'length', label: 'Mật khẩu từ 8 đến 25 ký tự', valid: password.length >= 8 && password.length <= 25 },
+    {
+      id: 'complexity',
+      label: 'Bao gồm chữ hoa, chữ thường và ký tự số',
+      valid: /[A-Z]/.test(password) && /[a-z]/.test(password) && /\d/.test(password),
+    },
+  ];
+  const isRegisterPasswordValid = registerPasswordChecks.every((rule) => rule.valid);
+  const isRegisterConfirmMatch = confirmPassword.length > 0 && confirmPassword === password;
+  const registerPasswordError =
+    password.length < 8 || password.length > 25
+      ? 'Mật khẩu phải từ 8 đến 25 ký tự'
+      : 'Mật khẩu cần có chữ hoa, chữ thường và ký tự số';
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -107,6 +125,8 @@ export function WelcomeAuthModal({
     setLoading(false);
     setGoogleLoading(false);
     setCountdown(0);
+    setRegisterPasswordTouched(false);
+    setRegisterConfirmTouched(false);
   }, [visible, initialMode]);
 
   const clearRecoveryForm = () => {
@@ -296,8 +316,19 @@ export function WelcomeAuthModal({
       showToast({ kind: 'error', title: 'Họ tên chưa hợp lệ', message: 'Họ tên cần từ 2 đến 100 ký tự.' });
       return;
     }
-    if (mode === 'register' && (password.length < 6 || password.length > 100)) {
-      showToast({ kind: 'error', title: 'Mật khẩu chưa hợp lệ', message: 'Mật khẩu cần từ 6 đến 100 ký tự.' });
+    if (mode === 'register' && (password.length < 8 || password.length > 25)) {
+      setRegisterPasswordTouched(true);
+      showToast({ kind: 'error', title: 'Mật khẩu chưa hợp lệ', message: 'Mật khẩu phải từ 8 đến 25 ký tự.' });
+      return;
+    }
+    if (mode === 'register' && (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password))) {
+      setRegisterPasswordTouched(true);
+      showToast({ kind: 'error', title: 'Mật khẩu chưa hợp lệ', message: 'Mật khẩu cần có chữ hoa, chữ thường và ký tự số.' });
+      return;
+    }
+    if (mode === 'register' && password !== confirmPassword) {
+      setRegisterConfirmTouched(true);
+      showToast({ kind: 'error', title: 'Mật khẩu chưa khớp', message: 'Mật khẩu xác nhận không khớp.' });
       return;
     }
 
@@ -718,23 +749,34 @@ export function WelcomeAuthModal({
                     />
                     <TextInput
                       ref={passwordInputRef}
-                      placeholder={mode === 'register' ? 'Tối thiểu 6 ký tự' : 'Nhập mật khẩu của bạn'}
+                      placeholder={mode === 'register' ? 'Từ 8 đến 25 ký tự' : 'Nhập mật khẩu của bạn'}
                       placeholderTextColor={WF_COLORS.slate400}
                       secureTextEntry={!showPassword}
                       autoCapitalize="none"
                       autoCorrect={false}
                       autoComplete={mode === 'register' ? 'new-password' : 'password'}
                       textContentType={mode === 'register' ? 'newPassword' : 'password'}
-                      returnKeyType="go"
-                      onSubmitEditing={handleSubmit}
+                      returnKeyType={mode === 'register' ? 'next' : 'go'}
+                      submitBehavior={mode === 'register' ? 'submit' : 'blurAndSubmit'}
+                      onSubmitEditing={
+                        mode === 'register'
+                          ? () => registerConfirmInputRef.current?.focus()
+                          : handleSubmit
+                      }
                       editable={!isBusy}
                       style={styles.input}
                       value={password}
-                      onChangeText={setPassword}
-                      maxLength={mode === 'register' ? 100 : undefined}
+                      onChangeText={(text) => {
+                        setPassword(text);
+                        if (mode === 'register') setRegisterPasswordTouched(true);
+                      }}
+                      maxLength={mode === 'register' ? 25 : undefined}
                       accessibilityLabel="Mật khẩu, bắt buộc"
                       onFocus={() => setFocusedField('password')}
-                      onBlur={() => setFocusedField(null)}
+                      onBlur={() => {
+                        setFocusedField(null);
+                        if (mode === 'register') setRegisterPasswordTouched(true);
+                      }}
                     />
                     <TouchableOpacity
                       onPress={() => setShowPassword(!showPassword)}
@@ -745,7 +787,85 @@ export function WelcomeAuthModal({
                       <FontAwesome name={showPassword ? 'eye-slash' : 'eye'} size={15} color={WF_COLORS.slate400} />
                     </TouchableOpacity>
                   </View>
+                  {mode === 'register' && (
+                    <View style={styles.rulesWrap}>
+                      {registerPasswordTouched && !isRegisterPasswordValid && (
+                        <Text style={styles.ruleErrorText}>{registerPasswordError}</Text>
+                      )}
+                      {registerPasswordChecks.map((rule) => (
+                        <View key={rule.id} style={styles.ruleRow}>
+                          <FontAwesome
+                            name={rule.valid ? 'check-circle' : 'circle-o'}
+                            size={12}
+                            color={rule.valid ? '#15803D' : WF_COLORS.slate400}
+                          />
+                          <Text style={[styles.ruleText, rule.valid && styles.ruleTextValid]}>
+                            {rule.label}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  )}
                 </View>
+
+                {mode === 'register' && (
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.inputLabel}>
+                      Nhập lại mật khẩu <Text style={styles.requiredMark}>*</Text>
+                    </Text>
+                    <View
+                      style={[
+                        styles.inputWrapper,
+                        focusedField === 'confirmPassword' && styles.inputWrapperFocused,
+                        registerConfirmTouched &&
+                          confirmPassword.length > 0 && {
+                            borderColor: isRegisterConfirmMatch ? '#16A34A' : '#F87171',
+                          },
+                      ]}>
+                      <FontAwesome
+                        name="lock"
+                        size={16}
+                        color={focusedField === 'confirmPassword' ? AUTH_ACCENT : WF_COLORS.slate400}
+                        style={styles.inputIcon}
+                      />
+                      <TextInput
+                        ref={registerConfirmInputRef}
+                        placeholder="Nhập lại mật khẩu"
+                        placeholderTextColor={WF_COLORS.slate400}
+                        secureTextEntry={!showPassword}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        autoComplete="new-password"
+                        textContentType="newPassword"
+                        returnKeyType="go"
+                        onSubmitEditing={handleSubmit}
+                        editable={!isBusy}
+                        style={styles.input}
+                        value={confirmPassword}
+                        onChangeText={(text) => {
+                          setConfirmPassword(text);
+                          setRegisterConfirmTouched(true);
+                        }}
+                        maxLength={25}
+                        accessibilityLabel="Nhập lại mật khẩu, bắt buộc"
+                        onFocus={() => setFocusedField('confirmPassword')}
+                        onBlur={() => {
+                          setFocusedField(null);
+                          setRegisterConfirmTouched(true);
+                        }}
+                      />
+                    </View>
+                    {registerConfirmTouched && confirmPassword.length > 0 && (
+                      <Text
+                        style={[
+                          styles.confirmStatusText,
+                          { color: isRegisterConfirmMatch ? '#15803D' : '#DC2626' },
+                        ]}>
+                        {isRegisterConfirmMatch ? 'Mật khẩu xác nhận khớp' : 'Mật khẩu xác nhận không khớp'}
+                      </Text>
+                    )}
+                  </View>
+                )}
 
                 {/* Quên mật khẩu link */}
                 {mode === 'login' && (
@@ -1093,5 +1213,35 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: AUTH_ACCENT,
+  },
+  rulesWrap: {
+    marginTop: 6,
+    gap: 4,
+    paddingHorizontal: 2,
+  },
+  ruleErrorText: {
+    fontSize: 11.5,
+    color: '#DC2626',
+    fontWeight: '600',
+    marginBottom: 2,
+  },
+  ruleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  ruleText: {
+    fontSize: 11.5,
+    color: WF_COLORS.slate500,
+  },
+  ruleTextValid: {
+    color: '#15803D',
+    fontWeight: '600',
+  },
+  confirmStatusText: {
+    marginTop: 5,
+    fontSize: 11.5,
+    fontWeight: '600',
+    paddingHorizontal: 2,
   },
 });

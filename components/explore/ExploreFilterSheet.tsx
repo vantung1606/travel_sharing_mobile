@@ -3,9 +3,9 @@ import { StyleSheet, TouchableOpacity, View } from 'react-native';
 
 import { Text } from '@/components/Themed';
 import { BottomSheet } from '@/components/ui/BottomSheet';
-import { Chip } from '@/components/ui/Chip';
+import { FilterDropdown } from '@/components/ui/FilterDropdown';
 import { BUDGET_OPTIONS, EXPLORE_REGIONS, PLACE_CATEGORIES } from '@/components/explore/exploreFilters';
-import { DS_COLOR, DS_RADIUS, DS_TYPE } from '@/constants/DesignSystem';
+import { DS_COLOR, DS_RADIUS } from '@/constants/DesignSystem';
 
 const ALL = 'Tất cả';
 
@@ -28,8 +28,7 @@ interface ExploreFilterSheetProps {
 }
 
 /**
- * Một sheet duy nhất cho toàn bộ bộ lọc Khám phá: danh mục, tỉnh thành,
- * vùng miền du lịch, thứ tự sắp xếp và khoảng giá — đồng bộ 1:1 với Web.
+ * Bộ lọc Khám phá dạng Dropdown gọn đẹp, đồng bộ với Web.
  */
 export function ExploreFilterSheet({
   visible,
@@ -64,115 +63,101 @@ export function ExploreFilterSheet({
           </TouchableOpacity>
         </View>
       }>
-      <Text style={styles.sectionTitle}>Danh mục</Text>
-      <View style={styles.chipWrap}>
-        {PLACE_CATEGORIES.map((item) => (
-          <Chip
-            key={item.label}
-            label={item.label}
-            active={category === item.label}
-            onPress={() => onCategoryChange(item.label)}
-          />
-        ))}
-      </View>
+      <FilterDropdown
+        label="Danh mục"
+        icon="compass"
+        value={category}
+        defaultValue={ALL}
+        onChange={onCategoryChange}
+        options={PLACE_CATEGORIES.map((item) => ({
+          value: item.label,
+          label: item.label,
+        }))}
+      />
 
-      <Text style={[styles.sectionTitle, styles.sectionGap]}>Vùng miền du lịch</Text>
-      <View style={styles.chipWrap}>
-        {EXPLORE_REGIONS.map((reg) => (
-          <Chip
-            key={reg}
-            label={reg}
-            active={region === reg}
-            onPress={() => onRegionChange(reg)}
-          />
-        ))}
-      </View>
+      <FilterDropdown
+        label="Vùng miền du lịch"
+        icon="map-o"
+        value={region}
+        defaultValue={ALL}
+        onChange={onRegionChange}
+        options={EXPLORE_REGIONS.map((reg) => ({
+          value: reg,
+          label: reg,
+        }))}
+      />
 
-      <Text style={[styles.sectionTitle, styles.sectionGap]}>
-        Tỉnh thành{region !== ALL ? ` (${region})` : ''}
-      </Text>
-      <View style={styles.chipWrap}>
-        <Chip label={ALL} active={city === ALL} onPress={() => onCityChange(ALL)} />
-        {cities.map((name) => (
-          <Chip key={name} label={name} active={city === name} onPress={() => onCityChange(name)} />
-        ))}
-      </View>
+      <FilterDropdown
+        label="Tỉnh thành"
+        badge={region !== ALL ? region : undefined}
+        icon="map-marker"
+        value={city}
+        defaultValue={ALL}
+        onChange={onCityChange}
+        options={[
+          { value: ALL, label: ALL },
+          ...cities.map((name) => ({ value: name, label: name })),
+        ]}
+      />
 
-      <Text style={[styles.sectionTitle, styles.sectionGap]}>Thứ tự sắp xếp</Text>
-      <View style={styles.chipWrap}>
-        {[
-          { value: 'popular' as const, label: 'Phổ biến nhất (nhiều lượt đánh giá)' },
-          { value: 'rating' as const, label: 'Điểm đánh giá cao nhất' },
-          { value: 'nearest' as const, label: 'Gần vị trí GPS của bạn nhất' },
-        ].map((option) => (
-          <Chip
-            key={option.value}
-            label={option.label}
-            active={sortBy === option.value}
-            onPress={() => onSortChange(option.value)}
-          />
-        ))}
-      </View>
+      <FilterDropdown
+        label="Thứ tự sắp xếp"
+        icon="sort-amount-desc"
+        value={sortBy}
+        defaultValue="popular"
+        onChange={(v) => onSortChange(v as 'popular' | 'rating' | 'nearest')}
+        options={[
+          { value: 'popular', label: 'Phổ biến nhất (nhiều lượt đánh giá)' },
+          { value: 'rating', label: 'Điểm đánh giá cao nhất' },
+          { value: 'nearest', label: 'Gần vị trí GPS của bạn nhất' },
+        ]}
+      />
 
-      <Text style={[styles.sectionTitle, styles.sectionGap]}>Khoảng giá dự kiến</Text>
-      <View style={styles.chipWrap}>
-        {BUDGET_OPTIONS.map((option) => (
-          <Chip
-            key={option.value}
-            label={option.label}
-            active={budget === option.value}
-            onPress={() => onBudgetChange(option.value)}
-          />
-        ))}
-      </View>
+      <FilterDropdown
+        label="Khoảng giá dự kiến"
+        icon="money"
+        value={budget}
+        defaultValue="all"
+        onChange={onBudgetChange}
+        options={BUDGET_OPTIONS.map((option) => ({
+          value: option.value,
+          label: option.label,
+        }))}
+      />
     </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  sectionTitle: {
-    fontSize: DS_TYPE.meta,
-    fontWeight: '600',
-    color: DS_COLOR.ink,
-    marginBottom: 10,
-    marginTop: 8,
-  },
-  sectionGap: {
-    marginTop: 22,
-  },
-  chipWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
   footer: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 14,
-    paddingBottom: 6,
-    gap: 12,
+    gap: 10,
   },
   resetBtn: {
-    paddingVertical: 12,
-    paddingHorizontal: 4,
+    paddingHorizontal: 18,
+    paddingVertical: 13,
+    borderRadius: DS_RADIUS.pill,
+    borderWidth: 1,
+    borderColor: DS_COLOR.line,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   resetText: {
-    fontSize: DS_TYPE.body,
-    fontWeight: '500',
-    color: DS_COLOR.danger,
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: DS_COLOR.inkSecondary,
   },
   doneBtn: {
-    minWidth: 132,
-    height: 46,
-    borderRadius: DS_RADIUS.md,
+    flex: 1,
+    paddingVertical: 13,
+    borderRadius: DS_RADIUS.pill,
     backgroundColor: DS_COLOR.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
   doneText: {
-    fontSize: DS_TYPE.body,
-    fontWeight: '600',
+    fontSize: 14,
+    fontWeight: '700',
     color: '#FFFFFF',
   },
 });

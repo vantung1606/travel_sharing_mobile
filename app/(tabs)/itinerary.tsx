@@ -27,7 +27,8 @@ import { TripCard } from '@/components/itinerary/TripCard';
 import { ItineraryDetailModal } from '@/components/ItineraryDetailModal';
 import { Text, TextInput } from '@/components/Themed';
 import { showToast } from '@/components/Toast';
-import { Chip } from '@/components/ui/Chip';
+import { BottomSheet } from '@/components/ui/BottomSheet';
+import { FilterDropdown } from '@/components/ui/FilterDropdown';
 import { FAB } from '@/components/ui/FAB';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { DS_COLOR, DS_RADIUS, DS_TYPE } from '@/constants/DesignSystem';
@@ -140,6 +141,7 @@ export default function ItineraryScreen() {
   const [activeTab, setActiveTab] = useState<'upcoming' | 'completed' | 'all'>('upcoming');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [activeFilterTag, setActiveFilterTag] = useState<string>('all');
+  const [isFilterOpen, setIsFilterOpen] = useState<boolean>(false);
 
   // ─── ACTION SHEETS STATE ─────────────────────────────────
   const [actionSheetVisible, setActionSheetVisible] = useState<boolean>(false);
@@ -967,7 +969,7 @@ BẮT BUỘC TRẢ VỀ DUY NHẤT 1 ĐỐI TƯỢNG JSON HỢP LỆ (KHÔNG DÙ
               onChange={(key) => setActiveTab(key as any)}
             />
 
-            {/* 2. Search Box */}
+            {/* 2. Search Box & Filter Dropdown Button */}
             <View style={styles.toolbarRow}>
               <View style={styles.searchBox}>
                 <FontAwesome name="search" size={14} color={DS_COLOR.inkMuted} />
@@ -989,34 +991,29 @@ BẮT BUỘC TRẢ VỀ DUY NHẤT 1 ĐỐI TƯỢNG JSON HỢP LỆ (KHÔNG DÙ
                   </TouchableOpacity>
                 ) : null}
               </View>
-            </View>
 
-            {/* 3. Chips lọc nhanh 1 dòng cuộn ngang mượt mà */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={[styles.chipsRow, isSmallScreen && { gap: 6 }]}>
-              <Chip
-                label="Tất cả"
-                active={activeFilterTag === 'all'}
-                onPress={() => setActiveFilterTag('all')}
-              />
-              <Chip
-                label="Tour AI"
-                active={activeFilterTag === 'ai'}
-                onPress={() => setActiveFilterTag(activeFilterTag === 'ai' ? 'all' : 'ai')}
-              />
-              <Chip
-                label="Nhóm bạn"
-                active={activeFilterTag === 'group'}
-                onPress={() => setActiveFilterTag(activeFilterTag === 'group' ? 'all' : 'group')}
-              />
-              <Chip
-                label="Gia đình"
-                active={activeFilterTag === 'family'}
-                onPress={() => setActiveFilterTag(activeFilterTag === 'family' ? 'all' : 'family')}
-              />
-            </ScrollView>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => setIsFilterOpen(true)}
+                style={[styles.filterBtn, activeFilterTag !== 'all' && styles.filterBtnActive]}
+                accessibilityRole="button"
+                accessibilityLabel="Mở bộ lọc lịch trình"
+              >
+                <FontAwesome
+                  name="sliders"
+                  size={14}
+                  color={activeFilterTag !== 'all' ? DS_COLOR.accent : DS_COLOR.inkSecondary}
+                />
+                <Text style={[styles.filterBtnText, activeFilterTag !== 'all' && { color: DS_COLOR.accent }]}>
+                  Lọc
+                </Text>
+                {activeFilterTag !== 'all' ? (
+                  <View style={styles.filterBadge}>
+                    <Text style={styles.filterBadgeText}>1</Text>
+                  </View>
+                ) : null}
+              </TouchableOpacity>
+            </View>
           </View>
         }
         ListEmptyComponent={
@@ -1653,6 +1650,49 @@ BẮT BUỘC TRẢ VỀ DUY NHẤT 1 ĐỐI TƯỢNG JSON HỢP LỆ (KHÔNG DÙ
           </ScrollView>
         </SafeAreaView>
       </Modal>
+
+      <BottomSheet
+        visible={isFilterOpen}
+        onClose={() => setIsFilterOpen(false)}
+        title="Bộ lọc lịch trình"
+        subtitle="Chọn phân loại chuyến đi phù hợp với bạn"
+        maxHeightPercent={65}
+        footer={
+          <View style={styles.sheetFooter}>
+            <TouchableOpacity
+              onPress={() => {
+                setActiveFilterTag('all');
+                setIsFilterOpen(false);
+              }}
+              style={styles.sheetResetBtn}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.sheetResetText}>Đặt lại</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setIsFilterOpen(false)}
+              style={styles.sheetDoneBtn}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.sheetDoneText}>Áp dụng</Text>
+            </TouchableOpacity>
+          </View>
+        }
+      >
+        <FilterDropdown
+          label="Phân loại lịch trình"
+          icon="calendar"
+          value={activeFilterTag}
+          defaultValue="all"
+          onChange={setActiveFilterTag}
+          options={[
+            { value: 'all', label: 'Tất cả lịch trình' },
+            { value: 'ai', label: 'Tour AI gợi ý' },
+            { value: 'group', label: 'Nhóm bạn bè' },
+            { value: 'family', label: 'Gia đình' },
+          ]}
+        />
+      </BottomSheet>
     </View>
   );
 }
@@ -1757,7 +1797,7 @@ const styles = StyleSheet.create({
   },
   searchBox: {
     flex: 1,
-    height: 40,
+    height: 42,
     backgroundColor: DS_COLOR.surface,
     borderRadius: DS_RADIUS.pill,
     borderWidth: 1,
@@ -1768,10 +1808,77 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    height: '100%',
     marginLeft: 8,
-    fontSize: DS_TYPE.body,
+    fontSize: 13.5,
+    lineHeight: 18,
+    paddingVertical: 0,
+    textAlignVertical: 'center',
     color: DS_COLOR.ink,
+  },
+  filterBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 42,
+    paddingHorizontal: 13,
+    borderRadius: DS_RADIUS.pill,
+    backgroundColor: DS_COLOR.surface,
+    borderWidth: 1,
+    borderColor: DS_COLOR.line,
+  },
+  filterBtnActive: {
+    backgroundColor: '#FFF7F2',
+    borderColor: 'rgba(176, 82, 47, 0.4)',
+  },
+  filterBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: DS_COLOR.inkSecondary,
+  },
+  filterBadge: {
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: DS_COLOR.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  filterBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  sheetFooter: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  sheetResetBtn: {
+    paddingHorizontal: 18,
+    paddingVertical: 13,
+    borderRadius: DS_RADIUS.pill,
+    borderWidth: 1,
+    borderColor: DS_COLOR.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetResetText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: DS_COLOR.inkSecondary,
+  },
+  sheetDoneBtn: {
+    flex: 1,
+    paddingVertical: 13,
+    borderRadius: DS_RADIUS.pill,
+    backgroundColor: DS_COLOR.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetDoneText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
   chipsRow: {
     flexDirection: 'row',

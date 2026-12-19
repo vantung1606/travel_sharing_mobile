@@ -1291,10 +1291,11 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontSize: DS_TYPE.body,
-    lineHeight: 20,
+    fontSize: 13.5,
+    lineHeight: 18,
     color: DS_COLOR.ink,
     paddingVertical: 0,
+    textAlignVertical: 'center',
     ...(Platform.OS === 'web' ? { outlineStyle: 'none' as any } : null),
   },
   iconBtn: {

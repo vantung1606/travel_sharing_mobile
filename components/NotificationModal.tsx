@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   RefreshControl,
   Dimensions,
+  Platform,
 } from 'react-native';
 import { Text, TextInput } from '@/components/Themed';
 import { SERIF_FONT } from '@/constants/Typography';
@@ -410,7 +411,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
       animationType="slide"
       presentationStyle="pageSheet"
       onRequestClose={onClose}>
-      <View style={[styles.container, { paddingTop: Math.max(insets.top, 16) }]}>
+      <View style={[styles.container, { paddingTop: Platform.OS === 'android' ? 10 : Math.max(insets.top, 16) }]}>
         {/* Header Bar */}
         <View style={styles.headerBar}>
           <View style={styles.headerTitleRow}>

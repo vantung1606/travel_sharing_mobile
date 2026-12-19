@@ -2068,7 +2068,7 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
       onRequestClose={activeRoom ? handleBack : handleClose}>
       <View style={styles.root}>
         {/* Header */}
-        <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+        <View style={[styles.header, { paddingTop: Platform.OS === 'android' ? 10 : insets.top + 8 }]}>
           {activeRoom ? (
             <>
               <TouchableOpacity

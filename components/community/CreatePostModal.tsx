@@ -4,7 +4,6 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
-  KeyboardAvoidingView,
   Linking,
   Modal,
   Platform,
@@ -18,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text, TextInput } from '@/components/Themed';
 import { POST_CATEGORIES } from '@/components/community/communityUtils';
+import { useModalKeyboardLift } from '@/src/hooks/useModalKeyboardLift';
 import { WF_PAPER } from '@/constants/Colors';
 import { SERIF_FONT } from '@/constants/Typography';
 import { ToastHost, showToast } from '@/components/Toast';
@@ -45,6 +45,7 @@ const MAX_IMAGES = 9;
 
 export function CreatePostModal({ visible, editingPost, initialPlaceId, onClose, onSubmitted }: CreatePostModalProps) {
   const insets = useSafeAreaInsets();
+  const keyboardLift = useModalKeyboardLift(visible);
   const isEdit = !!editingPost;
 
   const [title, setTitle] = useState('');
@@ -322,7 +323,7 @@ export function CreatePostModal({ visible, editingPost, initialPlaceId, onClose,
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.overlay}>
-        <View style={[styles.sheet, { paddingTop: Math.max(insets.top, 8) + 4 }]}>
+        <View style={[styles.sheet, { paddingTop: Platform.OS === 'android' ? 8 : Math.max(insets.top, 8) + 4 }]}>
           <View style={styles.header}>
             <TouchableOpacity style={styles.headerBtn} onPress={onClose}>
               <FontAwesome name="times" size={18} color={WF_PAPER.inkSecondary} />
@@ -335,10 +336,7 @@ export function CreatePostModal({ visible, editingPost, initialPlaceId, onClose,
             </View>
           </View>
 
-          <KeyboardAvoidingView
-            style={{ flex: 1 }}
-            behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}
-            keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
+          <View style={{ flex: 1, paddingBottom: keyboardLift }}>
             <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.form}>
               {/* Visibility Selector */}
               <View style={styles.visibilityContainer}>
@@ -684,7 +682,7 @@ export function CreatePostModal({ visible, editingPost, initialPlaceId, onClose,
               </View>
             </ScrollView>
 
-            <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+            <View style={[styles.footer, { paddingBottom: keyboardLift > 0 ? 8 : Math.max(insets.bottom, 12) }]}>
               <TouchableOpacity
                 style={[styles.submitBtn, (submitting || uploading) && { opacity: 0.7 }]}
                 onPress={handleSubmit}
@@ -699,7 +697,7 @@ export function CreatePostModal({ visible, editingPost, initialPlaceId, onClose,
                 )}
               </TouchableOpacity>
             </View>
-          </KeyboardAvoidingView>
+          </View>
         </View>
 
         {/* Modal đóng góp địa điểm mới chuẩn mực vào CSDL */}

@@ -141,6 +141,7 @@ export default function ItineraryScreen() {
   const [activeTab, setActiveTab] = useState<'upcoming' | 'completed' | 'all'>('upcoming');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [activeFilterTag, setActiveFilterTag] = useState<string>('all');
+  const [sortOption, setSortOption] = useState<'nearest' | 'newest' | 'budget_low' | 'duration'>('newest');
   const [isFilterOpen, setIsFilterOpen] = useState<boolean>(false);
 
   // ─── ACTION SHEETS STATE ─────────────────────────────────
@@ -386,8 +387,23 @@ export default function ItineraryScreen() {
       }
 
       return true;
+    }).sort((a, b) => {
+      if (sortOption === 'budget_low') {
+        return (a.budgetTotal || 0) - (b.budgetTotal || 0);
+      }
+      if (sortOption === 'duration') {
+        const dA = a.startDate && a.endDate ? Math.max(1, Math.round((new Date(a.endDate).getTime() - new Date(a.startDate).getTime()) / 86400000) + 1) : 1;
+        const dB = b.startDate && b.endDate ? Math.max(1, Math.round((new Date(b.endDate).getTime() - new Date(b.startDate).getTime()) / 86400000) + 1) : 1;
+        return dB - dA;
+      }
+      if (sortOption === 'nearest') {
+        const tA = a.startDate ? new Date(a.startDate).getTime() : Number.MAX_SAFE_INTEGER;
+        const tB = b.startDate ? new Date(b.startDate).getTime() : Number.MAX_SAFE_INTEGER;
+        return tA - tB;
+      }
+      return (Number(b.id) || 0) - (Number(a.id) || 0);
     });
-  }, [itineraries, activeTab, activeFilterTag, searchQuery]);
+  }, [itineraries, activeTab, activeFilterTag, searchQuery, sortOption]);
 
   // ─── ACTION HANDLERS ─────────────────────────────────────
   const handleOpenDetail = async (itin: ItineraryItem) => {
@@ -995,21 +1011,23 @@ BẮT BUỘC TRẢ VỀ DUY NHẤT 1 ĐỐI TƯỢNG JSON HỢP LỆ (KHÔNG DÙ
               <TouchableOpacity
                 activeOpacity={0.85}
                 onPress={() => setIsFilterOpen(true)}
-                style={[styles.filterBtn, activeFilterTag !== 'all' && styles.filterBtnActive]}
+                style={[styles.filterBtn, (activeFilterTag !== 'all' || sortOption !== 'newest') && styles.filterBtnActive]}
                 accessibilityRole="button"
                 accessibilityLabel="Mở bộ lọc lịch trình"
               >
                 <FontAwesome
                   name="sliders"
                   size={14}
-                  color={activeFilterTag !== 'all' ? DS_COLOR.accent : DS_COLOR.inkSecondary}
+                  color={activeFilterTag !== 'all' || sortOption !== 'newest' ? DS_COLOR.accent : DS_COLOR.inkSecondary}
                 />
-                <Text style={[styles.filterBtnText, activeFilterTag !== 'all' && { color: DS_COLOR.accent }]}>
+                <Text style={[styles.filterBtnText, (activeFilterTag !== 'all' || sortOption !== 'newest') && { color: DS_COLOR.accent }]}>
                   Lọc
                 </Text>
-                {activeFilterTag !== 'all' ? (
+                {(activeFilterTag !== 'all' ? 1 : 0) + (sortOption !== 'newest' ? 1 : 0) > 0 ? (
                   <View style={styles.filterBadge}>
-                    <Text style={styles.filterBadgeText}>1</Text>
+                    <Text style={styles.filterBadgeText}>
+                      {(activeFilterTag !== 'all' ? 1 : 0) + (sortOption !== 'newest' ? 1 : 0)}
+                    </Text>
                   </View>
                 ) : null}
               </TouchableOpacity>
@@ -1655,13 +1673,14 @@ BẮT BUỘC TRẢ VỀ DUY NHẤT 1 ĐỐI TƯỢNG JSON HỢP LỆ (KHÔNG DÙ
         visible={isFilterOpen}
         onClose={() => setIsFilterOpen(false)}
         title="Bộ lọc lịch trình"
-        subtitle="Chọn phân loại chuyến đi phù hợp với bạn"
-        maxHeightPercent={65}
+        subtitle="Chọn phân loại và thứ tự sắp xếp chuyến đi"
+        maxHeightPercent={75}
         footer={
           <View style={styles.sheetFooter}>
             <TouchableOpacity
               onPress={() => {
                 setActiveFilterTag('all');
+                setSortOption('newest');
                 setIsFilterOpen(false);
               }}
               style={styles.sheetResetBtn}
@@ -1690,6 +1709,20 @@ BẮT BUỘC TRẢ VỀ DUY NHẤT 1 ĐỐI TƯỢNG JSON HỢP LỆ (KHÔNG DÙ
             { value: 'ai', label: 'Tour AI gợi ý' },
             { value: 'group', label: 'Nhóm bạn bè' },
             { value: 'family', label: 'Gia đình' },
+          ]}
+        />
+
+        <FilterDropdown
+          label="Sắp xếp theo"
+          icon="sort-amount-desc"
+          value={sortOption}
+          defaultValue="newest"
+          onChange={(v) => setSortOption(v as 'nearest' | 'newest' | 'budget_low' | 'duration')}
+          options={[
+            { value: 'newest', label: 'Mới tạo gần đây' },
+            { value: 'nearest', label: 'Khởi hành gần nhất' },
+            { value: 'budget_low', label: 'Ngân sách thấp nhất' },
+            { value: 'duration', label: 'Nhiều ngày nhất' },
           ]}
         />
       </BottomSheet>

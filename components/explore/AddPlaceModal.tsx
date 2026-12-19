@@ -31,7 +31,7 @@ interface AddPlaceModalProps {
 
 const CATEGORY_ITEMS = CATEGORY_FILTERS.map((cat) => ({
   id: cat.label,
-  label: cat.short,
+  label: cat.label,
 }));
 
 const POPULAR_CITIES = [

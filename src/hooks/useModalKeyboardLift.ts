@@ -10,7 +10,8 @@ export function useModalKeyboardLift(enabled: boolean): number {
   const [lift, setLift] = useState(0);
 
   useEffect(() => {
-    if (!enabled) {
+    // Android tự xử lý resize bàn phím mặc định; chỉ iOS cần cộng paddingBottom trong Modal.
+    if (!enabled || Platform.OS !== 'ios') {
       setLift(0);
       return;
     }

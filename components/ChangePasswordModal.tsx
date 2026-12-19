@@ -93,7 +93,7 @@ function ChangePasswordForm({ onClose, onSuccess }: Omit<ChangePasswordModalProp
 
   return (
     <Modal visible animationType="fade" transparent onRequestClose={handleClose}>
-      <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}>
+      <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
           contentContainerStyle={[styles.scrollContent, { paddingHorizontal: width < 380 ? 12 : 20, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}
           keyboardShouldPersistTaps="handled"

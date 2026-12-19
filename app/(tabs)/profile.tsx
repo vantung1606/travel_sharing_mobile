@@ -1345,7 +1345,7 @@ export default function ProfileScreen() {
 
       {/* ─── EDIT PROFILE MODAL ───────────────────────────────── */}
       <Modal visible={isEditModalOpen} animationType="slide" transparent onRequestClose={closeEditProfile}>
-        <KeyboardAvoidingView style={[styles.modalOverlay, { paddingTop: insets.top + 16 }]} behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}>
+        <KeyboardAvoidingView style={[styles.modalOverlay, { paddingTop: insets.top + 16 }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={[styles.modalContainer, { paddingBottom: insets.bottom }]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Chỉnh Sửa Hồ Sơ</Text>

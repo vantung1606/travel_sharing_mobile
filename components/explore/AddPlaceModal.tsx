@@ -537,7 +537,7 @@ export function AddPlaceModal({ visible, onClose, onPlaceCreated }: AddPlaceModa
 
           <KeyboardAvoidingView
             style={{ flex: 1 }}
-            behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
             <ScrollView
               showsVerticalScrollIndicator={false}

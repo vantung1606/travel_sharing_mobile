@@ -1,5 +1,6 @@
-import React, { useEffect, useId, useState } from 'react';
-import { BackHandler, StyleSheet, View } from 'react-native';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { BackHandler, Keyboard, Platform, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 interface OverlayEntry {
   id: string;
@@ -33,8 +34,8 @@ interface AppOverlayProps {
 
 /**
  * Drop-in replacement cho RN <Modal> nhưng render trong Root Activity qua Portal.
- * Nhờ nằm chung Activity chính, Android tự động resize bàn phím (adjustResize)
- * chuẩn xác cho mọi ô nhập mà không bị lỗi Dialog của RN Modal.
+ * Tự động phát hiện xem Android có tự resize (Expo Go) hay không (APK Android 15 edge-to-edge)
+ * để chỉ bù chiều cao bàn phím khi hệ điều hành không tự co cửa sổ.
  */
 export function AppOverlay({
   visible,
@@ -68,6 +69,14 @@ export function AppOverlay({
 
 export function AppOverlayHost() {
   const [, setTick] = useState(0);
+  const insets = useSafeAreaInsets();
+  const [androidExtraLift, setAndroidExtraLift] = useState(0);
+
+  const idleHeightRef = useRef(0);
+  const currentHeightRef = useRef(0);
+  const keyboardVisibleRef = useRef(false);
+  const keyboardHeightRef = useRef(0);
+  const checkTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const bump = () => setTick((t) => t + 1);
@@ -76,6 +85,50 @@ export function AppOverlayHost() {
       listeners.delete(bump);
     };
   }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+
+    const evaluateLift = () => {
+      if (!keyboardVisibleRef.current) {
+        setAndroidExtraLift(0);
+        return;
+      }
+      const idleH = idleHeightRef.current;
+      const curH = currentHeightRef.current;
+      const shrunkBy = idleH > 0 && curH > 0 ? idleH - curH : 0;
+
+      // Nếu hệ điều hành đã tự co cửa sổ (Expo Go / Android <= 14), KHÔNG cộng thêm nữa
+      if (shrunkBy >= 60) {
+        setAndroidExtraLift(0);
+      } else {
+        // APK Android 15+ (edge-to-edge bỏ qua adjustResize): tự bù đúng phần bàn phím
+        const kbH = keyboardHeightRef.current;
+        setAndroidExtraLift(Math.max(0, Math.round(kbH - insets.bottom)));
+      }
+    };
+
+    const showSub = Keyboard.addListener('keyboardDidShow', (e) => {
+      keyboardVisibleRef.current = true;
+      keyboardHeightRef.current = e.endCoordinates?.height || 0;
+      if (checkTimerRef.current) clearTimeout(checkTimerRef.current);
+      // Chờ 60ms để onLayout cập nhật nếu OS có tự resize
+      checkTimerRef.current = setTimeout(evaluateLift, 60);
+    });
+
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      keyboardVisibleRef.current = false;
+      keyboardHeightRef.current = 0;
+      if (checkTimerRef.current) clearTimeout(checkTimerRef.current);
+      setAndroidExtraLift(0);
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+      if (checkTimerRef.current) clearTimeout(checkTimerRef.current);
+    };
+  }, [insets.bottom]);
 
   const entries = Array.from(overlayStore.values());
 
@@ -92,15 +145,29 @@ export function AppOverlayHost() {
     return () => sub.remove();
   }, [entries]);
 
-  if (entries.length === 0) return null;
-
   return (
-    <View style={[StyleSheet.absoluteFill, styles.host]} pointerEvents="box-none">
-      {entries.map((entry) => (
-        <View key={entry.id} style={StyleSheet.absoluteFill} pointerEvents="box-none">
-          {entry.node}
-        </View>
-      ))}
+    <View
+      style={[
+        StyleSheet.absoluteFill,
+        styles.host,
+        androidExtraLift > 0 ? { paddingBottom: androidExtraLift } : null,
+      ]}
+      pointerEvents="box-none"
+      onLayout={(e) => {
+        const h = e.nativeEvent.layout.height;
+        currentHeightRef.current = h;
+        if (!keyboardVisibleRef.current && h > 0) {
+          idleHeightRef.current = h;
+        }
+      }}
+    >
+      <View style={styles.innerArea} pointerEvents="box-none">
+        {entries.map((entry) => (
+          <View key={entry.id} style={StyleSheet.absoluteFill} pointerEvents="box-none">
+            {entry.node}
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
@@ -109,5 +176,8 @@ const styles = StyleSheet.create({
   host: {
     zIndex: 9000,
     elevation: 9000,
+  },
+  innerArea: {
+    flex: 1,
   },
 });

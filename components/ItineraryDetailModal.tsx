@@ -22,6 +22,18 @@ import { getItineraryDayCount } from '@/src/utils/itinerary';
 import { findTimeConflict, suggestNextFreeTime } from '@/src/utils/itineraryTimeUtils';
 import { ItineraryExpensesMembersSection } from '@/components/itinerary/ItineraryExpensesMembersSection';
 import { ItineraryShareSheet } from '@/components/itinerary/ItineraryShareSheet';
+import { FilterDropdown } from '@/components/ui/FilterDropdown';
+
+const PRESET_COVERS = [
+  { label: 'Đà Nẵng', url: 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=1200&q=80' },
+  { label: 'Đà Lạt', url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80' },
+  { label: 'Phú Quốc', url: 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=1200&q=80' },
+  { label: 'Hà Giang', url: 'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=1200&q=80' },
+  { label: 'Ninh Bình', url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80' },
+  { label: 'Sa Pa', url: 'https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?auto=format&fit=crop&w=1200&q=80' },
+];
+
+const STOP_CATEGORY_VALUES = ['Tham quan', 'Ẩm thực', 'Nghỉ ngơi', 'Di chuyển', 'Mua sắm'];
 
 function isValidDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -230,12 +242,19 @@ export function ItineraryDetailModal({
       } else {
         showToast({ kind: 'error', title: 'Lỗi', message: 'Không thể mở nhóm chat chuyến đi.' });
       }
-    } catch {
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.message ||
+        err?.message ||
+        'Bạn cần là thành viên của lịch trình để vào nhóm chat.';
       showToast({
         kind: 'error',
-        title: 'Chưa thể tham gia',
-        message: 'Bạn cần là thành viên của lịch trình để vào nhóm chat.',
+        title: 'Chưa thể mở nhóm chat',
+        message: msg,
       });
+      if (typeof msg === 'string' && msg.includes('2 thành viên')) {
+        setSectionTab('members');
+      }
     } finally {
       setOpeningChat(false);
     }
@@ -1121,22 +1140,17 @@ export function ItineraryDetailModal({
                   placeholderTextColor="#8A7F70"
                 />
 
-                {/* Thể loại */}
-                <Text style={styles.fieldLabel}>Thể loại</Text>
-                <View style={styles.categoryPickerRow}>
-                  {['Tham quan', 'Ăn uống', 'Nghỉ ngơi', 'Di chuyển', 'Khám phá'].map((cat) => {
-                    const isSelected = newStopCategory === cat;
-                    return (
-                      <TouchableOpacity
-                        key={cat}
-                        style={[styles.categoryChoice, isSelected && styles.categoryChoiceActive]}
-                        onPress={() => setNewStopCategory(cat)}>
-                        <Text style={[styles.categoryChoiceText, isSelected && styles.categoryChoiceTextActive]}>
-                          {cat}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
+                {/* Danh mục */}
+                <View style={{ marginTop: 4, marginBottom: 4 }}>
+                  <FilterDropdown
+                    label="Danh mục"
+                    icon="tag"
+                    value={newStopCategory}
+                    onChange={setNewStopCategory}
+                    options={Array.from(new Set([...STOP_CATEGORY_VALUES, ...(newStopCategory ? [newStopCategory] : [])])).map(
+                      (cat) => ({ value: cat, label: cat })
+                    )}
+                  />
                 </View>
 
                 {/* Chi phí ước tính */}
@@ -1434,23 +1448,25 @@ export function ItineraryDetailModal({
                   <TouchableOpacity
                     style={[
                       styles.categoryChoice,
-                      { flex: 1, alignItems: 'center', paddingVertical: 10 },
+                      { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, paddingVertical: 10 },
                       editIsPublic && { backgroundColor: '#DCFCE7', borderColor: '#15803D' },
                     ]}
                     onPress={() => setEditIsPublic(true)}>
+                    <FontAwesome name="globe" size={14} color={editIsPublic ? '#15803D' : '#5A5146'} />
                     <Text style={[styles.categoryChoiceText, editIsPublic && { color: '#15803D', fontWeight: '700' }]}>
-                      Công khai 🌐
+                      Công khai
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[
                       styles.categoryChoice,
-                      { flex: 1, alignItems: 'center', paddingVertical: 10 },
+                      { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, paddingVertical: 10 },
                       !editIsPublic && { backgroundColor: '#FEF3C7', borderColor: '#B45309' },
                     ]}
                     onPress={() => setEditIsPublic(false)}>
+                    <FontAwesome name="lock" size={14} color={!editIsPublic ? '#B45309' : '#5A5146'} />
                     <Text style={[styles.categoryChoiceText, !editIsPublic && { color: '#B45309', fontWeight: '700' }]}>
-                      Riêng tư 🔒
+                      Riêng tư
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -1464,6 +1480,43 @@ export function ItineraryDetailModal({
                   placeholder="https://images.unsplash.com/..."
                   placeholderTextColor="#8A7F70"
                 />
+
+                <Text style={[styles.fieldLabel, { marginTop: 4, marginBottom: 6 }]}>Hoặc chọn nhanh ảnh tiêu biểu</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                  {PRESET_COVERS.map((preset) => {
+                    const isSelected = editCoverImageUrl === preset.url;
+                    return (
+                      <TouchableOpacity
+                        key={preset.label}
+                        onPress={() => setEditCoverImageUrl(preset.url)}
+                        style={{
+                          width: '31%',
+                          height: 62,
+                          borderRadius: 10,
+                          overflow: 'hidden',
+                          borderWidth: 2,
+                          borderColor: isSelected ? '#B0522F' : '#E5DEC9',
+                          position: 'relative',
+                        }}>
+                        <Image source={{ uri: preset.url }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                        <View
+                          style={{
+                            position: 'absolute',
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            paddingVertical: 3,
+                            paddingHorizontal: 6,
+                            backgroundColor: 'rgba(0,0,0,0.62)',
+                          }}>
+                          <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }} numberOfLines={1}>
+                            {preset.label}
+                          </Text>
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
               </ScrollView>
 
               <View style={styles.addModalActions}>

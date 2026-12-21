@@ -2385,11 +2385,16 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
                 </View>
                 <TouchableOpacity
                   activeOpacity={0.8}
-                  onPress={() => {
+                  onPress={async () => {
                     const targetId = activeRoom.itineraryId;
-                    onClose();
-                    if (targetId) {
-                      router.push({ pathname: '/(tabs)/itinerary', params: { id: String(targetId) } });
+                    if (!targetId) return;
+                    try {
+                      const fullItin = await itineraryApi.getItineraryById(targetId);
+                      if (fullItin) {
+                        setSelectedItinForModal(fullItin);
+                      }
+                    } catch {
+                      showToast({ kind: 'error', title: 'Lỗi', message: 'Không thể tải chi tiết lịch trình này.' });
                     }
                   }}
                   style={{

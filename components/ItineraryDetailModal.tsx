@@ -13,9 +13,10 @@ import { Text, TextInput } from '@/components/Themed';
 import { SERIF_FONT } from '@/constants/Typography';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import * as ImagePicker from 'expo-image-picker';
 import { ConfirmHost, confirmDialog } from '@/components/ConfirmDialog';
 import { ToastHost, showToast } from '@/components/Toast';
-import { itineraryApi, chatApi, ItineraryItem, ItineraryDetailItem } from '@/src/services/api';
+import { itineraryApi, chatApi, uploadApi, ItineraryItem, ItineraryDetailItem } from '@/src/services/api';
 import { ChatModal } from '@/components/ChatModal';
 import { authStorage } from '@/src/services/authStorage';
 import { getItineraryDayCount } from '@/src/utils/itinerary';
@@ -482,7 +483,56 @@ export function ItineraryDetailModal({
   const [editTravelStyle, setEditTravelStyle] = useState<string>('Nghỉ dưỡng & Khám phá');
   const [editIsPublic, setEditIsPublic] = useState<boolean>(true);
   const [editCoverImageUrl, setEditCoverImageUrl] = useState<string>('');
+  const [uploadingEditCover, setUploadingEditCover] = useState<boolean>(false);
   const [submittingEdit, setSubmittingEdit] = useState<boolean>(false);
+
+  const handlePickEditCoverImage = async () => {
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (perm.status !== 'granted') {
+        showToast({
+          kind: 'info',
+          title: 'Cần quyền thư viện ảnh',
+          message: 'Vui lòng cấp quyền truy cập ảnh để tải ảnh bìa từ máy.',
+        });
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [16, 9],
+        quality: 0.85,
+      });
+      if (result.canceled || !result.assets || result.assets.length === 0) return;
+      const asset = result.assets[0];
+      if (asset.fileSize && asset.fileSize > 15 * 1024 * 1024) {
+        showToast({
+          kind: 'error',
+          title: 'Ảnh quá lớn',
+          message: 'Dung lượng ảnh bìa tối đa 15MB.',
+        });
+        return;
+      }
+      setUploadingEditCover(true);
+      const cloudUrl = await uploadApi.uploadSingle(
+        asset.uri,
+        asset.fileName || undefined,
+        asset.mimeType || undefined
+      );
+      if (cloudUrl) {
+        setEditCoverImageUrl(cloudUrl);
+        showToast({ kind: 'success', title: 'Thành công', message: 'Đã tải ảnh bìa lên!' });
+      }
+    } catch (e: any) {
+      showToast({
+        kind: 'error',
+        title: 'Tải ảnh thất bại',
+        message: e?.message || 'Không thể tải ảnh từ máy lên.',
+      });
+    } finally {
+      setUploadingEditCover(false);
+    }
+  };
 
   const openEditTripModal = () => {
     if (!fullItin) return;
@@ -1471,15 +1521,49 @@ export function ItineraryDetailModal({
                   </TouchableOpacity>
                 </View>
 
-                {/* Link ảnh bìa */}
-                <Text style={styles.fieldLabel}>URL Ảnh bìa chuyến đi</Text>
-                <TextInput
-                  style={styles.fieldInput}
-                  value={editCoverImageUrl}
-                  onChangeText={setEditCoverImageUrl}
-                  placeholder="https://images.unsplash.com/..."
-                  placeholderTextColor="#8A7F70"
-                />
+                {/* Ảnh bìa chuyến đi */}
+                <Text style={styles.fieldLabel}>Ảnh bìa chuyến đi</Text>
+                <View
+                  style={{
+                    height: 136,
+                    borderRadius: 12,
+                    overflow: 'hidden',
+                    borderWidth: 1,
+                    borderColor: '#E5DEC9',
+                    backgroundColor: '#F3EEE4',
+                    marginBottom: 8,
+                    position: 'relative',
+                  }}>
+                  <Image
+                    source={{ uri: editCoverImageUrl || PRESET_COVERS[0].url }}
+                    style={{ width: '100%', height: '100%' }}
+                    resizeMode="cover"
+                  />
+                  <TouchableOpacity
+                    disabled={uploadingEditCover}
+                    onPress={handlePickEditCoverImage}
+                    style={{
+                      position: 'absolute',
+                      right: 10,
+                      bottom: 10,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 6,
+                      paddingVertical: 7,
+                      paddingHorizontal: 12,
+                      borderRadius: 10,
+                      backgroundColor: 'rgba(255,255,255,0.95)',
+                    }}>
+                    {uploadingEditCover ? (
+                      <ActivityIndicator size="small" color="#B0522F" />
+                    ) : (
+                      <FontAwesome name="upload" size={13} color="#B0522F" />
+                    )}
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#2B241D' }}>
+                      {uploadingEditCover ? 'Đang tải...' : 'Tải ảnh từ máy'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
 
                 <Text style={[styles.fieldLabel, { marginTop: 4, marginBottom: 6 }]}>Hoặc chọn nhanh ảnh tiêu biểu</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>

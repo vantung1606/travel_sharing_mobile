@@ -2383,6 +2383,25 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
                     </Text>
                   </View>
                 </View>
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() => {
+                    const targetId = activeRoom.itineraryId;
+                    onClose();
+                    if (targetId) {
+                      router.push({ pathname: '/(tabs)/itinerary', params: { id: String(targetId) } });
+                    }
+                  }}
+                  style={{
+                    backgroundColor: '#FFFDF8',
+                    borderWidth: 1,
+                    borderColor: '#D97706',
+                    borderRadius: 6,
+                    paddingHorizontal: 10,
+                    paddingVertical: 5,
+                  }}>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#B0522F' }}>Xem</Text>
+                </TouchableOpacity>
               </View>
             ) : null}
             <View style={styles.threadBody}>

@@ -25,15 +25,6 @@ import { ItineraryExpensesMembersSection } from '@/components/itinerary/Itinerar
 import { ItineraryShareSheet } from '@/components/itinerary/ItineraryShareSheet';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
 
-const PRESET_COVERS = [
-  { label: 'Đà Nẵng', url: 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=1200&q=80' },
-  { label: 'Đà Lạt', url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80' },
-  { label: 'Phú Quốc', url: 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=1200&q=80' },
-  { label: 'Hà Giang', url: 'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=1200&q=80' },
-  { label: 'Ninh Bình', url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80' },
-  { label: 'Sa Pa', url: 'https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?auto=format&fit=crop&w=1200&q=80' },
-];
-
 const STOP_CATEGORY_VALUES = ['Tham quan', 'Ẩm thực', 'Nghỉ ngơi', 'Di chuyển', 'Mua sắm'];
 
 function isValidDate(value: string): boolean {
@@ -479,8 +470,6 @@ export function ItineraryDetailModal({
   const [editStartDate, setEditStartDate] = useState<string>('');
   const [editEndDate, setEditEndDate] = useState<string>('');
   const [editBudget, setEditBudget] = useState<string>('');
-  const [editGroupType, setEditGroupType] = useState<string>('Cá nhân');
-  const [editTravelStyle, setEditTravelStyle] = useState<string>('Nghỉ dưỡng & Khám phá');
   const [editIsPublic, setEditIsPublic] = useState<boolean>(true);
   const [editCoverImageUrl, setEditCoverImageUrl] = useState<string>('');
   const [uploadingEditCover, setUploadingEditCover] = useState<boolean>(false);
@@ -541,8 +530,6 @@ export function ItineraryDetailModal({
     setEditStartDate(fullItin.startDate || '');
     setEditEndDate(fullItin.endDate || '');
     setEditBudget(fullItin.budgetTotal ? String(fullItin.budgetTotal) : '');
-    setEditGroupType(fullItin.groupType || 'Cá nhân');
-    setEditTravelStyle(fullItin.travelStyle || 'Nghỉ dưỡng & Khám phá');
     setEditIsPublic(fullItin.isPublic !== false);
     setEditCoverImageUrl(fullItin.coverImageUrl || fullItin.coverImage || '');
     setEditTripVisible(true);
@@ -587,8 +574,8 @@ export function ItineraryDetailModal({
         startDate: editStartDate.trim() || undefined,
         endDate: editEndDate.trim() || undefined,
         budgetTotal: budgetNum,
-        groupType: editGroupType,
-        travelStyle: editTravelStyle,
+        groupType: fullItin.groupType || 'Cá nhân',
+        travelStyle: fullItin.travelStyle || 'Nghỉ dưỡng & Khám phá',
         isPublic: editIsPublic,
         coverImageUrl: editCoverImageUrl.trim() || undefined,
       });
@@ -1447,51 +1434,6 @@ export function ItineraryDetailModal({
                   maxLength={12}
                 />
 
-                {/* Nhóm đối tượng */}
-                <Text style={styles.fieldLabel}>Nhóm đồng hành</Text>
-                <View style={styles.categoryPickerRow}>
-                  {['Cá nhân', 'Cặp đôi', 'Bạn bè', 'Gia đình'].map((grp) => {
-                    const isSelected = editGroupType === grp;
-                    return (
-                      <TouchableOpacity
-                        key={grp}
-                        style={[styles.categoryChoice, isSelected && styles.categoryChoiceActive]}
-                        onPress={() => setEditGroupType(grp)}>
-                        <Text style={[styles.categoryChoiceText, isSelected && styles.categoryChoiceTextActive]}>
-                          {grp}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-
-                {/* Phong cách du lịch */}
-                <Text style={styles.fieldLabel}>Phong cách du lịch</Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-                  {[
-                    'Check-in sống ảo',
-                    'Ẩm thực bản địa',
-                    'Nghỉ dưỡng & Biển',
-                    'Văn hóa & Di sản',
-                    'Trekking & Phượt',
-                    'Phố đêm & Vui chơi',
-                    'Chữa lành & Thư giãn',
-                    'Mua sắm & Chợ',
-                  ].map((style) => {
-                    const isSelected = editTravelStyle === style;
-                    return (
-                      <TouchableOpacity
-                        key={style}
-                        style={[styles.categoryChoice, isSelected && styles.categoryChoiceActive]}
-                        onPress={() => setEditTravelStyle(style)}>
-                        <Text style={[styles.categoryChoiceText, isSelected && styles.categoryChoiceTextActive]}>
-                          {style}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-
                 {/* Chế độ hiển thị */}
                 <Text style={styles.fieldLabel}>Chế độ hiển thị</Text>
                 <View style={{ flexDirection: 'row', gap: 10, marginBottom: 8 }}>
@@ -1533,12 +1475,21 @@ export function ItineraryDetailModal({
                     backgroundColor: '#F3EEE4',
                     marginBottom: 8,
                     position: 'relative',
+                    justifyContent: 'center',
+                    alignItems: 'center',
                   }}>
-                  <Image
-                    source={{ uri: editCoverImageUrl || PRESET_COVERS[0].url }}
-                    style={{ width: '100%', height: '100%' }}
-                    resizeMode="cover"
-                  />
+                  {editCoverImageUrl ? (
+                    <Image
+                      source={{ uri: editCoverImageUrl }}
+                      style={{ width: '100%', height: '100%' }}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View style={{ alignItems: 'center', gap: 6 }}>
+                      <FontAwesome name="image" size={24} color="#8A7F70" />
+                      <Text style={{ fontSize: 12, color: '#8A7F70' }}>Chưa có ảnh bìa chuyến đi</Text>
+                    </View>
+                  )}
                   <TouchableOpacity
                     disabled={uploadingEditCover}
                     onPress={handlePickEditCoverImage}
@@ -1563,43 +1514,6 @@ export function ItineraryDetailModal({
                       {uploadingEditCover ? 'Đang tải...' : 'Tải ảnh từ máy'}
                     </Text>
                   </TouchableOpacity>
-                </View>
-
-                <Text style={[styles.fieldLabel, { marginTop: 4, marginBottom: 6 }]}>Hoặc chọn nhanh ảnh tiêu biểu</Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-                  {PRESET_COVERS.map((preset) => {
-                    const isSelected = editCoverImageUrl === preset.url;
-                    return (
-                      <TouchableOpacity
-                        key={preset.label}
-                        onPress={() => setEditCoverImageUrl(preset.url)}
-                        style={{
-                          width: '31%',
-                          height: 62,
-                          borderRadius: 10,
-                          overflow: 'hidden',
-                          borderWidth: 2,
-                          borderColor: isSelected ? '#B0522F' : '#E5DEC9',
-                          position: 'relative',
-                        }}>
-                        <Image source={{ uri: preset.url }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
-                        <View
-                          style={{
-                            position: 'absolute',
-                            left: 0,
-                            right: 0,
-                            bottom: 0,
-                            paddingVertical: 3,
-                            paddingHorizontal: 6,
-                            backgroundColor: 'rgba(0,0,0,0.62)',
-                          }}>
-                          <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }} numberOfLines={1}>
-                            {preset.label}
-                          </Text>
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })}
                 </View>
               </ScrollView>
 

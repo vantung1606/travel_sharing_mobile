@@ -96,13 +96,36 @@ export const BUDGET_OPTIONS: { value: string; label: string }[] = [
   { value: 'above1m', label: 'Trên 1.000.000đ (Homestay, Khách sạn)' },
 ];
 
+export const RATING_OPTIONS: { value: string; label: string }[] = [
+  { value: 'all', label: 'Tất cả đánh giá' },
+  { value: '4.5', label: 'Từ 4.5 sao trở lên' },
+  { value: '4.0', label: 'Từ 4.0 sao trở lên' },
+  { value: '3.0', label: 'Từ 3.0 sao trở lên' },
+];
+
+export const budgetToPriceRange = (budget: string): { minPrice?: number; maxPrice?: number } => {
+  switch (budget) {
+    case 'under50k':
+      return { maxPrice: 49999 };
+    case '50k-200k':
+      return { minPrice: 50000, maxPrice: 200000 };
+    case '200k-1m':
+      return { minPrice: 200000, maxPrice: 1000000 };
+    case 'above1m':
+      return { minPrice: 1000001 };
+    default:
+      return {};
+  }
+};
+
 /** Giá tham chiếu (VND) của địa điểm — ưu tiên ticketPrice thật, đối chiếu web.parsePriceVND. */
 export const parsePriceVND = (item: PlaceItem): number => {
   if (item.ticketPrice != null) {
     return Number(item.ticketPrice) || 0;
   }
-  const text = String(item.priceLevel || '').replace(/\s/g, '');
-  if (!text || /mi[nN] ph/i.test(text)) return 0;
+  const raw = String(item.priceLevel || '');
+  if (!raw.trim() || /mi[eễ]n\s*ph/i.test(raw)) return 0;
+  const text = raw.replace(/\s/g, '');
   const numbers = (text.match(/[\d.,]+/g) || [])
     .map((n) => Number(n.replace(/[.,]/g, '')))
     .filter((n) => !Number.isNaN(n));

@@ -421,7 +421,17 @@ export const placeApi = {
    * Lấy địa điểm có phân trang phía server (giảm payload so với tải toàn bộ).
    * Trả về null nếu API chưa hỗ trợ, caller có thể fallback sang getAllPlaces.
    */
-  async getPlacesPaged(params: { page?: number; size?: number; city?: string; category?: string; keyword?: string; status?: string } = {}): Promise<PagedResult<PlaceItem> | null> {
+  async getPlacesPaged(params: {
+    page?: number;
+    size?: number;
+    city?: string;
+    category?: string;
+    keyword?: string;
+    status?: string;
+    minRating?: number;
+    minPrice?: number;
+    maxPrice?: number;
+  } = {}): Promise<PagedResult<PlaceItem> | null> {
     try {
       const res = await apiClient.get<ApiResponse<PagedResult<PlaceItem>>>('/places', { params });
       const data = res.data.data;

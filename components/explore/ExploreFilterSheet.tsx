@@ -4,7 +4,7 @@ import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Text } from '@/components/Themed';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
-import { BUDGET_OPTIONS, EXPLORE_REGIONS, PLACE_CATEGORIES } from '@/components/explore/exploreFilters';
+import { BUDGET_OPTIONS, EXPLORE_REGIONS, PLACE_CATEGORIES, RATING_OPTIONS } from '@/components/explore/exploreFilters';
 import { DS_COLOR, DS_RADIUS } from '@/constants/DesignSystem';
 
 const ALL = 'Tất cả';
@@ -22,6 +22,8 @@ interface ExploreFilterSheetProps {
   onRegionChange: (value: string) => void;
   budget: string;
   onBudgetChange: (value: string) => void;
+  minRating: string;
+  onMinRatingChange: (value: string) => void;
   sortBy: 'popular' | 'rating' | 'nearest';
   onSortChange: (value: 'popular' | 'rating' | 'nearest') => void;
   onReset: () => void;
@@ -42,6 +44,8 @@ export function ExploreFilterSheet({
   onRegionChange,
   budget,
   onBudgetChange,
+  minRating,
+  onMinRatingChange,
   sortBy,
   onSortChange,
   onReset,
@@ -120,6 +124,18 @@ export function ExploreFilterSheet({
         defaultValue="all"
         onChange={onBudgetChange}
         options={BUDGET_OPTIONS.map((option) => ({
+          value: option.value,
+          label: option.label,
+        }))}
+      />
+
+      <FilterDropdown
+        label="Đánh giá tối thiểu"
+        icon="star"
+        value={minRating}
+        defaultValue="all"
+        onChange={onMinRatingChange}
+        options={RATING_OPTIONS.map((option) => ({
           value: option.value,
           label: option.label,
         }))}

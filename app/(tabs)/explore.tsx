@@ -24,7 +24,7 @@ import { ExploreFilterSheet } from '@/components/explore/ExploreFilterSheet';
 import { ExploreMapModal } from '@/components/explore/ExploreMapModal';
 import { FeaturedPlaceCard, PlaceCard } from '@/components/explore/PlaceCard';
 import { PlaceDetailModal } from '@/components/explore/PlaceDetailModal';
-import { getRegionByCity, matchBudget, parsePriceVND } from '@/components/explore/exploreFilters';
+import { budgetToPriceRange, getRegionByCity, matchBudget, parsePriceVND } from '@/components/explore/exploreFilters';
 import { FAB } from '@/components/ui/FAB';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { UserProfileModal } from '@/components/UserProfileModal';
@@ -74,6 +74,7 @@ export default function ExploreScreen() {
   const [selectedRegion, setSelectedRegion] = useState<string>(ALL);
   // Khoảng giá (client-side, giống web) + chế độ xem "Muốn đi"
   const [selectedBudget, setSelectedBudget] = useState<string>('all');
+  const [selectedMinRating, setSelectedMinRating] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'popular' | 'rating' | 'nearest'>('popular');
   const [userCoords, setUserCoords] = useState<{ latitude: number; longitude: number } | null>(null);
   const [viewMode, setViewMode] = useState<'explore' | 'saved' | 'submitted'>('explore');
@@ -166,12 +167,16 @@ export default function ExploreScreen() {
       const categoryParam = selectedCategory === ALL ? undefined : selectedCategory;
       const cityParam = selectedCity === ALL ? undefined : selectedCity;
       const keyword = debouncedSearch.trim() || undefined;
+      const minRatingParam = selectedMinRating !== 'all' ? Number(selectedMinRating) : undefined;
+      const priceRange = budgetToPriceRange(selectedBudget);
       const result = await placeApi.getPlacesPaged({
         page: 0,
         size: PAGE_SIZE,
         keyword,
         category: categoryParam,
         city: cityParam,
+        minRating: minRatingParam,
+        ...priceRange,
       });
 
       if (result && Array.isArray(result.items)) {
@@ -199,7 +204,7 @@ export default function ExploreScreen() {
       setFetching(false);
       setRefreshing(false);
     }
-  }, [debouncedSearch, selectedCategory, selectedCity, rememberCities]);
+  }, [debouncedSearch, selectedCategory, selectedCity, selectedBudget, selectedMinRating, rememberCities]);
 
   const loadMorePlaces = useCallback(async () => {
     if (loadingMorePlaces || !hasMorePlaces) return;
@@ -207,12 +212,16 @@ export default function ExploreScreen() {
     try {
       const nextPage = placesPage + 1;
       const categoryParam = selectedCategory === ALL ? undefined : selectedCategory;
+      const minRatingParam = selectedMinRating !== 'all' ? Number(selectedMinRating) : undefined;
+      const priceRange = budgetToPriceRange(selectedBudget);
       const result = await placeApi.getPlacesPaged({
         page: nextPage,
         size: PAGE_SIZE,
         keyword: debouncedSearch.trim() || undefined,
         category: categoryParam,
         city: selectedCity === ALL ? undefined : selectedCity,
+        minRating: minRatingParam,
+        ...priceRange,
       });
       if (result && Array.isArray(result.items)) {
         setPlaces((prev) => {
@@ -463,9 +472,20 @@ export default function ExploreScreen() {
     }
   };
 
-  const hasActiveFilters = selectedCategory !== ALL || selectedCity !== ALL || selectedRegion !== ALL || selectedBudget !== 'all' || sortBy !== 'popular';
+  const hasActiveFilters =
+    selectedCategory !== ALL ||
+    selectedCity !== ALL ||
+    selectedRegion !== ALL ||
+    selectedBudget !== 'all' ||
+    selectedMinRating !== 'all' ||
+    sortBy !== 'popular';
   const activeFilterCount =
-    (selectedCategory !== ALL ? 1 : 0) + (selectedCity !== ALL ? 1 : 0) + (selectedRegion !== ALL ? 1 : 0) + (selectedBudget !== 'all' ? 1 : 0) + (sortBy !== 'popular' ? 1 : 0);
+    (selectedCategory !== ALL ? 1 : 0) +
+    (selectedCity !== ALL ? 1 : 0) +
+    (selectedRegion !== ALL ? 1 : 0) +
+    (selectedBudget !== 'all' ? 1 : 0) +
+    (selectedMinRating !== 'all' ? 1 : 0) +
+    (sortBy !== 'popular' ? 1 : 0);
   const isFiltering = searchQuery.trim().length > 0 || hasActiveFilters;
 
   const handleResetSheetFilters = () => {
@@ -473,6 +493,7 @@ export default function ExploreScreen() {
     setSelectedCity(ALL);
     setSelectedRegion(ALL);
     setSelectedBudget('all');
+    setSelectedMinRating('all');
     setSortBy('popular');
   };
 
@@ -515,11 +536,12 @@ export default function ExploreScreen() {
   const displayedPlaces = useMemo(() => {
     const filtered = places.filter((p) => {
       const matchPrice = selectedBudget === 'all' || matchBudget(parsePriceVND(p), selectedBudget);
+      const matchRating = selectedMinRating === 'all' || (p.rating ?? 0) >= Number(selectedMinRating);
       const matchRegion =
         selectedRegion === ALL ||
         getRegionByCity(p.city) === selectedRegion ||
         p.city?.toLowerCase().includes(selectedRegion.toLowerCase());
-      return matchPrice && matchRegion;
+      return matchPrice && matchRating && matchRegion;
     });
     const distanceKm = (place: PlaceItem) => {
       if (!userCoords || place.latitude == null || place.longitude == null) return Number.POSITIVE_INFINITY;
@@ -537,7 +559,7 @@ export default function ExploreScreen() {
       if (sortBy === 'popular') return (b.reviewsCount ?? 0) - (a.reviewsCount ?? 0);
       return 0;
     });
-  }, [places, selectedBudget, selectedRegion, sortBy, userCoords]);
+  }, [places, selectedBudget, selectedMinRating, selectedRegion, sortBy, userCoords]);
 
   const exploreRows = useMemo<ExploreRow[]>(() => {
     const rows: ExploreRow[] = displayedPlaces
@@ -931,6 +953,8 @@ export default function ExploreScreen() {
         }}
         budget={selectedBudget}
         onBudgetChange={setSelectedBudget}
+        minRating={selectedMinRating}
+        onMinRatingChange={setSelectedMinRating}
         sortBy={sortBy}
         onSortChange={handleSortChange}
         onReset={handleResetSheetFilters}

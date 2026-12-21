@@ -144,12 +144,21 @@ export default function CommunityScreen() {
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
   const [shareTarget, setShareTarget] = useState<PostItem | null>(null);
 
-  // ── Place Check-in & Post Deep-link integration ───────────
-  const routeParams = useLocalSearchParams<{ checkinPlaceId?: string; postId?: string; _t?: string }>();
+  // ── Place Check-in, Post & User Passport Deep-link integration ───────────
+  const routeParams = useLocalSearchParams<{ checkinPlaceId?: string; postId?: string; user?: string; _t?: string }>();
   const [checkinPlaceId, setCheckinPlaceId] = useState<number | null>(null);
   const [activePlace, setActivePlace] = useState<PlaceItem | null>(null);
   const [placeDetailVisible, setPlaceDetailVisible] = useState(false);
   const lastOpenedPostIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (routeParams?.user) {
+      const uid = Number(String(routeParams.user).trim());
+      if (Number.isFinite(uid) && uid > 0) {
+        setSelectedUserId(uid);
+      }
+    }
+  }, [routeParams?.user, routeParams?._t]);
 
   useEffect(() => {
     if (routeParams?.checkinPlaceId) {

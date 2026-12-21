@@ -4,7 +4,6 @@ import {
   ActivityIndicator,
   Animated,
   Easing,
-  KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
@@ -15,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text, TextInput } from '@/components/Themed';
 import { REPORT_REASONS } from '@/components/community/communityUtils';
+import { useModalKeyboardLift } from '@/src/hooks/useModalKeyboardLift';
 import { WF_PAPER } from '@/constants/Colors';
 
 interface ReportPostSheetProps {
@@ -34,6 +34,7 @@ export function ReportPostSheet({ visible, postTitle, submitting, onClose, onSub
   const [reason, setReason] = useState('');
   const [details, setDetails] = useState('');
   const insets = useSafeAreaInsets();
+  const keyboardLift = useModalKeyboardLift(visible);
 
   useEffect(() => {
     if (visible) {
@@ -67,9 +68,15 @@ export function ReportPostSheet({ visible, postTitle, submitting, onClose, onSub
         <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onClose} />
       </Animated.View>
 
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined} style={styles.kav}>
+      <View style={styles.kav}>
         <Animated.View
-          style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 14) + 8, transform: [{ translateY }] }]}>
+          style={[
+            styles.sheet,
+            {
+              paddingBottom: (keyboardLift > 0 ? 8 : Math.max(insets.bottom, 14) + 8) + keyboardLift,
+              transform: [{ translateY }],
+            },
+          ]}>
           <View style={styles.handle} />
           <View style={styles.headerRow}>
             <View style={{ flex: 1 }}>
@@ -129,7 +136,7 @@ export function ReportPostSheet({ visible, postTitle, submitting, onClose, onSub
             )}
           </TouchableOpacity>
         </Animated.View>
-      </KeyboardAvoidingView>
+      </View>
     </View>
   );
 }

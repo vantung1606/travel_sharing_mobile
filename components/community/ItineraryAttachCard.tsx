@@ -5,6 +5,7 @@ import { ActivityIndicator, Image, StyleSheet, TouchableOpacity, View } from 're
 import { Text } from '@/components/Themed';
 import { WF_PAPER } from '@/constants/Colors';
 import { SERIF_FONT } from '@/constants/Typography';
+import { stripItineraryDurationSuffix } from '@/components/community/communityUtils';
 import { PostItem } from '@/src/services/api';
 
 interface ItineraryAttachCardProps {
@@ -24,7 +25,9 @@ export function ItineraryAttachCard({ post, canClone = true, cloning, onView, on
   const itineraryId = post.itineraryId ?? post.sharedPost?.itineraryId;
   if (!itineraryId) return null;
 
-  const title = post.itineraryTitle || post.sharedPost?.itineraryTitle || 'Lịch trình chi tiết';
+  const title =
+    stripItineraryDurationSuffix(post.itineraryTitle || post.sharedPost?.itineraryTitle) ||
+    'Lịch trình chi tiết';
   const destination = post.itineraryDestination || post.sharedPost?.itineraryDestination;
   const duration = post.itineraryDuration || post.sharedPost?.itineraryDuration;
   const budget = post.itineraryBudget ?? post.sharedPost?.itineraryBudget;

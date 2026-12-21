@@ -26,6 +26,15 @@ import { ItineraryShareSheet } from '@/components/itinerary/ItineraryShareSheet'
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
 
 const STOP_CATEGORY_VALUES = ['Tham quan', 'Ẩm thực', 'Nghỉ ngơi', 'Di chuyển', 'Mua sắm'];
+const GROUP_TYPE_VALUES = ['Cá nhân', 'Cặp đôi', 'Bạn bè', 'Gia đình'];
+const TRAVEL_STYLE_VALUES = [
+  'Nghỉ dưỡng',
+  'Phượt / Khám phá',
+  'Ẩm thực',
+  'Văn hóa & Lịch sử',
+  'Sinh thái',
+  'Check-in sống ảo',
+];
 
 function isValidDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -470,6 +479,8 @@ export function ItineraryDetailModal({
   const [editStartDate, setEditStartDate] = useState<string>('');
   const [editEndDate, setEditEndDate] = useState<string>('');
   const [editBudget, setEditBudget] = useState<string>('');
+  const [editGroupType, setEditGroupType] = useState<string>('Cá nhân');
+  const [editTravelStyle, setEditTravelStyle] = useState<string>('Nghỉ dưỡng');
   const [editIsPublic, setEditIsPublic] = useState<boolean>(true);
   const [editCoverImageUrl, setEditCoverImageUrl] = useState<string>('');
   const [uploadingEditCover, setUploadingEditCover] = useState<boolean>(false);
@@ -530,6 +541,8 @@ export function ItineraryDetailModal({
     setEditStartDate(fullItin.startDate || '');
     setEditEndDate(fullItin.endDate || '');
     setEditBudget(fullItin.budgetTotal ? String(fullItin.budgetTotal) : '');
+    setEditGroupType(fullItin.groupType || 'Cá nhân');
+    setEditTravelStyle(fullItin.travelStyle || 'Nghỉ dưỡng');
     setEditIsPublic(fullItin.isPublic !== false);
     setEditCoverImageUrl(fullItin.coverImageUrl || fullItin.coverImage || '');
     setEditTripVisible(true);
@@ -574,8 +587,8 @@ export function ItineraryDetailModal({
         startDate: editStartDate.trim() || undefined,
         endDate: editEndDate.trim() || undefined,
         budgetTotal: budgetNum,
-        groupType: fullItin.groupType || 'Cá nhân',
-        travelStyle: fullItin.travelStyle || 'Nghỉ dưỡng & Khám phá',
+        groupType: editGroupType,
+        travelStyle: editTravelStyle,
         isPublic: editIsPublic,
         coverImageUrl: editCoverImageUrl.trim() || undefined,
       });
@@ -1433,6 +1446,31 @@ export function ItineraryDetailModal({
                   placeholderTextColor="#8A7F70"
                   maxLength={12}
                 />
+
+                {/* Nhóm đồng hành & Phong cách du lịch (Dropdown gọn khớp CSDL) */}
+                <View style={{ marginTop: 4, marginBottom: 4 }}>
+                  <FilterDropdown
+                    label="Nhóm đồng hành"
+                    icon="users"
+                    value={editGroupType}
+                    onChange={setEditGroupType}
+                    options={Array.from(new Set([...GROUP_TYPE_VALUES, ...(editGroupType ? [editGroupType] : [])])).map(
+                      (g) => ({ value: g, label: g })
+                    )}
+                  />
+                </View>
+
+                <View style={{ marginTop: 4, marginBottom: 4 }}>
+                  <FilterDropdown
+                    label="Phong cách du lịch"
+                    icon="compass"
+                    value={editTravelStyle}
+                    onChange={setEditTravelStyle}
+                    options={Array.from(new Set([...TRAVEL_STYLE_VALUES, ...(editTravelStyle ? [editTravelStyle] : [])])).map(
+                      (s) => ({ value: s, label: s })
+                    )}
+                  />
+                </View>
 
                 {/* Chế độ hiển thị */}
                 <Text style={styles.fieldLabel}>Chế độ hiển thị</Text>

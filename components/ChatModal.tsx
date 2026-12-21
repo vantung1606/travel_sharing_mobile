@@ -2391,7 +2391,7 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
                     try {
                       const fullItin = await itineraryApi.getItineraryById(targetId);
                       if (fullItin) {
-                        setSelectedItinForModal(fullItin);
+                        openItinerary(fullItin);
                       }
                     } catch {
                       showToast({ kind: 'error', title: 'Lỗi', message: 'Không thể tải chi tiết lịch trình này.' });

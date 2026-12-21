@@ -604,7 +604,7 @@ export function ItineraryDetailModal({
                 )}
               </TouchableOpacity>
             ) : null}
-            {(isOwner || isEditor || Boolean(Array.isArray((fullItin as any)?.members) && (fullItin as any).members.some((m: any) => (m.userId != null && currentUser?.id != null && String(m.userId) === String(currentUser.id)) || (m.email && currentUser?.email && m.email.toLowerCase() === currentUser.email.toLowerCase())))) ? (
+            {Math.max(Number((fullItin as any)?.participantCount || 0), 1 + (Array.isArray((fullItin as any)?.members) ? (fullItin as any).members.length : 0)) >= 2 && (isOwner || isEditor || Boolean(Array.isArray((fullItin as any)?.members) && (fullItin as any).members.some((m: any) => (m.userId != null && currentUser?.id != null && String(m.userId) === String(currentUser.id)) || (m.email && currentUser?.email && m.email.toLowerCase() === currentUser.email.toLowerCase())))) ? (
               <TouchableOpacity
                 style={[styles.circleBtn, { backgroundColor: '#B0522F', borderColor: '#B0522F' }]}
                 onPress={handleOpenItineraryChat}

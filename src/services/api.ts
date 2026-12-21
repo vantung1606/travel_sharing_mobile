@@ -552,6 +552,14 @@ export const provinceApi = {
     return [...new Set(res.data.data)];
   },
 
+  async getUserVisited(userId: number): Promise<string[]> {
+    const res = await apiClient.get<ApiResponse<string[]>>(`/provinces/users/${userId}/visited`);
+    if (!res.data.success || !Array.isArray(res.data.data) || !res.data.data.every(code => typeof code === 'string')) {
+      throw new Error(res.data.message || 'Không thể tải dấu chân du lịch.');
+    }
+    return [...new Set(res.data.data)];
+  },
+
   async setVisited(code: string, visited: boolean): Promise<string[]> {
     const res = await apiClient.put<ApiResponse<string[]>>(
       `/provinces/${encodeURIComponent(code)}/visited`,

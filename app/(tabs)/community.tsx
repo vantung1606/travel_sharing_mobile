@@ -142,10 +142,11 @@ export default function CommunityScreen() {
   const [cloningPostId, setCloningPostId] = useState<number | null>(null);
   const [selectedPostForLikers, setSelectedPostForLikers] = useState<PostItem | null>(null);
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+  const [selectedUserInitialTab, setSelectedUserInitialTab] = useState<'posts' | 'itineraries' | 'footprint'>('posts');
   const [shareTarget, setShareTarget] = useState<PostItem | null>(null);
 
   // ── Place Check-in, Post & User Passport Deep-link integration ───────────
-  const routeParams = useLocalSearchParams<{ checkinPlaceId?: string; postId?: string; user?: string; _t?: string }>();
+  const routeParams = useLocalSearchParams<{ checkinPlaceId?: string; postId?: string; user?: string; tab?: string; _t?: string }>();
   const [checkinPlaceId, setCheckinPlaceId] = useState<number | null>(null);
   const [activePlace, setActivePlace] = useState<PlaceItem | null>(null);
   const [placeDetailVisible, setPlaceDetailVisible] = useState(false);
@@ -155,10 +156,12 @@ export default function CommunityScreen() {
     if (routeParams?.user) {
       const uid = Number(String(routeParams.user).trim());
       if (Number.isFinite(uid) && uid > 0) {
+        const t = routeParams?.tab;
+        setSelectedUserInitialTab(t === 'footprint' || t === 'itineraries' || t === 'posts' ? t : 'posts');
         setSelectedUserId(uid);
       }
     }
-  }, [routeParams?.user, routeParams?._t]);
+  }, [routeParams?.user, routeParams?.tab, routeParams?._t]);
 
   useEffect(() => {
     if (routeParams?.checkinPlaceId) {
@@ -1237,7 +1240,11 @@ export default function CommunityScreen() {
       <UserProfileModal
         visible={selectedUserId != null}
         userId={selectedUserId}
-        onClose={() => setSelectedUserId(null)}
+        initialTab={selectedUserInitialTab}
+        onClose={() => {
+          setSelectedUserId(null);
+          setSelectedUserInitialTab('posts');
+        }}
         onPressPost={(post) => {
           setSelectedUserId(null);
           setDetailPost(post);

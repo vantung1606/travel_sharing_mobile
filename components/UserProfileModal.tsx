@@ -27,6 +27,8 @@ import {
   ItineraryItem,
   itineraryApi,
   PostItem,
+  provinceApi,
+  ProvinceItem,
   UserProfileItem,
   userApi,
 } from '@/src/services/api';
@@ -43,6 +45,7 @@ const DEFAULT_COVER =
 interface UserProfileModalProps {
   userId: number | null;
   visible: boolean;
+  initialTab?: 'posts' | 'itineraries' | 'footprint';
   onClose: () => void;
   onPressPost?: (post: PostItem) => void;
   onReportUser?: (userId: number, userName: string) => void;
@@ -52,6 +55,7 @@ interface UserProfileModalProps {
 export function UserProfileModal({
   userId,
   visible,
+  initialTab = 'posts',
   onClose,
   onPressPost,
   onReportUser,
@@ -68,7 +72,10 @@ export function UserProfileModal({
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   // Parity state: Tabs, Itinerary inspection, Follow modal
-  const [activeTab, setActiveTab] = useState<'posts' | 'itineraries'>('posts');
+  const [activeTab, setActiveTab] = useState<'posts' | 'itineraries' | 'footprint'>(initialTab);
+  const [footprintProvinces, setFootprintProvinces] = useState<ProvinceItem[]>([]);
+  const [footprintVisited, setFootprintVisited] = useState<string[]>([]);
+  const [footprintLoading, setFootprintLoading] = useState<boolean>(false);
   const [selectedItinForDetail, setSelectedItinForDetail] = useState<ItineraryItem | null>(null);
   const [cloningItinId, setCloningItinId] = useState<number | null>(null);
   const [followModalState, setFollowModalState] = useState<{
@@ -84,7 +91,18 @@ export function UserProfileModal({
 
     let isMounted = true;
     setLoading(true);
-    setActiveTab('posts');
+    setActiveTab(initialTab || 'posts');
+    setFootprintLoading(true);
+    Promise.all([provinceApi.getProvinces(), provinceApi.getUserVisited(userId)])
+      .then(([catalog, visitedCodes]) => {
+        if (!isMounted) return;
+        setFootprintProvinces(catalog || []);
+        setFootprintVisited(visitedCodes || []);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (isMounted) setFootprintLoading(false);
+      });
 
     (async () => {
       try {
@@ -182,7 +200,14 @@ export function UserProfileModal({
   };
 
   const isMe = currentSession?.id != null && userId != null && currentSession.id === userId;
-  const userTier = getUserTier({ tier: profile?.tier, role: profile?.role });
+  const userTier = getUserTier({
+    tier: profile?.tier,
+    xp: profile?.xp,
+    totalXp: profile?.totalXp,
+    itinerariesCount: profile?.itinerariesCount,
+    postsCount: profile?.postsCount,
+    followersCount: profile?.followersCount,
+  });
   const posts = profile?.posts || [];
   const itineraries = profile?.itineraries || [];
 
@@ -511,6 +536,39 @@ export function UserProfileModal({
                     </Text>
                   </View>
                 </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.tabNavBtn,
+                    activeTab === 'footprint' && styles.tabNavBtnActive,
+                  ]}
+                  onPress={() => setActiveTab('footprint')}
+                  activeOpacity={0.8}>
+                  <FontAwesome
+                    name="map-marker"
+                    size={13}
+                    color={activeTab === 'footprint' ? WF_PAPER.clay : WF_PAPER.inkMuted}
+                  />
+                  <Text
+                    style={[
+                      styles.tabNavText,
+                      activeTab === 'footprint' && styles.tabNavTextActive,
+                    ]}>
+                    Dấu chân
+                  </Text>
+                  <View
+                    style={[
+                      styles.tabNavBadge,
+                      activeTab === 'footprint' && styles.tabNavBadgeActive,
+                    ]}>
+                    <Text
+                      style={[
+                        styles.tabNavBadgeText,
+                        activeTab === 'footprint' && styles.tabNavBadgeTextActive,
+                      ]}>
+                      {footprintVisited.length}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
               </View>
 
               {/* TAB 1: Posts Section */}
@@ -718,6 +776,74 @@ export function UserProfileModal({
                         </View>
                       );
                     })
+                  )}
+                </View>
+              )}
+              {/* TAB 3: Footprint Section */}
+              {activeTab === 'footprint' && (
+                <View style={styles.postsSection}>
+                  {footprintLoading ? (
+                    <View style={styles.emptyPostsBox}>
+                      <ActivityIndicator size="small" color={WF_PAPER.clay} />
+                      <Text style={styles.emptySub}>Đang tải dấu chân du lịch...</Text>
+                    </View>
+                  ) : (
+                    <View style={{ gap: 10 }}>
+                      <View
+                        style={{
+                          padding: 12,
+                          borderRadius: 10,
+                          backgroundColor: '#F8F4EC',
+                          borderWidth: 1,
+                          borderColor: '#E5DEC9',
+                          flexDirection: 'row',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                        }}>
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: WF_PAPER.inkPrimary }}>
+                          Đã đặt chân: {footprintVisited.length}/{footprintProvinces.length || 34} tỉnh thành
+                        </Text>
+                        <Text style={{ fontSize: 13, fontWeight: '800', color: WF_PAPER.clay }}>
+                          {footprintProvinces.length
+                            ? Math.min(100, Math.round((footprintVisited.length / footprintProvinces.length) * 100))
+                            : 0}%
+                        </Text>
+                      </View>
+                      {footprintVisited.length === 0 ? (
+                        <View style={styles.emptyPostsBox}>
+                          <FontAwesome name="map-marker" size={28} color={WF_PAPER.inkMuted} />
+                          <Text style={styles.emptyTitle}>Chưa ghi nhận dấu chân</Text>
+                          <Text style={styles.emptySub}>
+                            Người dùng này chưa đánh dấu tỉnh thành nào đã ghé qua.
+                          </Text>
+                        </View>
+                      ) : (
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                          {footprintProvinces
+                            .filter((p) => footprintVisited.includes(p.code))
+                            .map((prov) => (
+                              <View
+                                key={prov.code}
+                                style={{
+                                  paddingHorizontal: 10,
+                                  paddingVertical: 6,
+                                  borderRadius: 8,
+                                  backgroundColor: '#FFFDF8',
+                                  borderWidth: 1,
+                                  borderColor: '#D67D5B',
+                                  flexDirection: 'row',
+                                  alignItems: 'center',
+                                  gap: 5,
+                                }}>
+                                <FontAwesome name="check-circle" size={12} color={WF_PAPER.clay} />
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: WF_PAPER.inkPrimary }}>
+                                  {prov.name}
+                                </Text>
+                              </View>
+                            ))}
+                        </View>
+                      )}
+                    </View>
                   )}
                 </View>
               )}

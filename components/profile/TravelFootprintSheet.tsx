@@ -7,6 +7,7 @@ import {
   Modal,
   Platform,
   ScrollView,
+  Share,
   StyleSheet,
   TouchableOpacity,
   View,
@@ -18,7 +19,7 @@ import { AppOverlay } from '@/components/ui/AppOverlay';
 import { Text, TextInput } from '@/components/Themed';
 import { ToastHost, showToast } from '@/components/Toast';
 import { DS_COLOR, DS_RADIUS, DS_SPACE, DS_TOUCH, DS_TYPE } from '@/constants/DesignSystem';
-import { provinceApi, ProvinceItem } from '@/src/services/api';
+import { provinceApi, ProvinceItem, WEB_ORIGIN } from '@/src/services/api';
 import { authStorage } from '@/src/services/authStorage';
 import { normalizeVi } from '@/components/community/communityUtils';
 
@@ -72,6 +73,7 @@ function TravelFootprintContent({ onClose }: Pick<TravelFootprintSheetProps, 'on
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pendingCode, setPendingCode] = useState<string | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     loadingInFlight.current = true;
@@ -104,8 +106,12 @@ function TravelFootprintContent({ onClose }: Pick<TravelFootprintSheetProps, 'on
     });
     void authStorage.getSession().then(session => {
       if (!active.current) return;
-      if (session?.token) void load();
-      else onClose();
+      if (session?.token) {
+        setCurrentUserId(session.id ?? null);
+        void load();
+      } else {
+        onClose();
+      }
     });
     return () => {
       active.current = false;
@@ -176,6 +182,19 @@ function TravelFootprintContent({ onClose }: Pick<TravelFootprintSheetProps, 'on
     return { ...item, total: items.length, visited: items.filter(p => visitedCodes.has(p.code)).length };
   });
 
+  const handleShareFootprint = async () => {
+    const base = WEB_ORIGIN || 'https://wayfare.up.railway.app';
+    const url = currentUserId ? `${base}/community?user=${currentUserId}&tab=footprint` : `${base}/community`;
+    try {
+      await Share.share({
+        message: `Dấu chân du lịch Việt Nam (${visitedCount}/${provinces.length || 34} tỉnh thành): ${url}`,
+        url,
+      });
+    } catch {
+      // User cancelled share
+    }
+  };
+
   return (
     <AppOverlay visible animationType="slide" transparent onRequestClose={close}>
       <KeyboardAvoidingView style={[styles.overlay, { paddingTop: insets.top + 16 }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -185,9 +204,16 @@ function TravelFootprintContent({ onClose }: Pick<TravelFootprintSheetProps, 'on
               <Text style={styles.heading}>Dấu chân du lịch</Text>
               <Text style={[styles.stateText, styles.headerSubtitle]}>Đánh dấu những tỉnh thành bạn đã ghé qua.</Text>
             </View>
-            <TouchableOpacity onPress={close} style={styles.closeButton} accessibilityRole="button" accessibilityLabel="Đóng dấu chân du lịch">
-              <FontAwesome name="times" size={18} color={DS_COLOR.inkMuted} />
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              {currentUserId ? (
+                <TouchableOpacity onPress={handleShareFootprint} style={styles.closeButton} accessibilityRole="button" accessibilityLabel="Chia sẻ dấu chân du lịch">
+                  <FontAwesome name="share-alt" size={16} color={DS_COLOR.accent} />
+                </TouchableOpacity>
+              ) : null}
+              <TouchableOpacity onPress={close} style={styles.closeButton} accessibilityRole="button" accessibilityLabel="Đóng dấu chân du lịch">
+                <FontAwesome name="times" size={18} color={DS_COLOR.inkMuted} />
+              </TouchableOpacity>
+            </View>
           </View>
           <ScrollView style={styles.scroll} contentContainerStyle={[styles.container, { paddingHorizontal: width < 380 ? 12 : 20 }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} accessibilityLabel="Danh sách dấu chân du lịch">
             {!loading && !error && (

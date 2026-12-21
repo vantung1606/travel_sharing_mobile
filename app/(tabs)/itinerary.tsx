@@ -426,7 +426,7 @@ export default function ItineraryScreen() {
   const handleDeleteTrip = async (itin: ItineraryItem) => {
     const confirmed = await confirmDialog({
       title: 'Xóa lịch trình?',
-      message: `Chuyến đi "${itin.title}" sẽ bị xóa vĩnh viễn. Hành động không thể hoàn tác.`,
+      message: `Chuyến đi "${itin.title}" sẽ bị xóa vĩnh viễn.\n\nLưu ý: Nhóm chat gắn với lịch trình này (nếu có) cũng sẽ bị xóa cùng.`,
       confirmText: 'Xóa',
       destructive: true,
     });

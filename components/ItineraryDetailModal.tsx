@@ -15,7 +15,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { ConfirmHost, confirmDialog } from '@/components/ConfirmDialog';
 import { ToastHost, showToast } from '@/components/Toast';
-import { itineraryApi, ItineraryItem, ItineraryDetailItem } from '@/src/services/api';
+import { itineraryApi, chatApi, ItineraryItem, ItineraryDetailItem } from '@/src/services/api';
+import { ChatModal } from '@/components/ChatModal';
 import { authStorage } from '@/src/services/authStorage';
 import { getItineraryDayCount } from '@/src/utils/itinerary';
 import { findTimeConflict, suggestNextFreeTime } from '@/src/utils/itineraryTimeUtils';
@@ -212,6 +213,32 @@ export function ItineraryDetailModal({
 
   const handleShareTrip = () => {
     if (fullItin) setShareOpen(true);
+  };
+
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatRoomId, setChatRoomId] = useState<string | number | undefined>(undefined);
+  const [openingChat, setOpeningChat] = useState(false);
+
+  const handleOpenItineraryChat = async () => {
+    if (!fullItin?.id || openingChat) return;
+    setOpeningChat(true);
+    try {
+      const room = await chatApi.openItineraryRoom(fullItin.id);
+      if (room?.id) {
+        setChatRoomId(room.id);
+        setChatOpen(true);
+      } else {
+        showToast({ kind: 'error', title: 'Lỗi', message: 'Không thể mở nhóm chat chuyến đi.' });
+      }
+    } catch {
+      showToast({
+        kind: 'error',
+        title: 'Chưa thể tham gia',
+        message: 'Bạn cần là thành viên của lịch trình để vào nhóm chat.',
+      });
+    } finally {
+      setOpeningChat(false);
+    }
   };
 
   const detailsList: ItineraryDetailItem[] = fullItin?.details || [];
@@ -574,6 +601,21 @@ export function ItineraryDetailModal({
                   <ActivityIndicator size="small" color="#B45309" />
                 ) : (
                   <FontAwesome name="clone" size={13} color="#B45309" />
+                )}
+              </TouchableOpacity>
+            ) : null}
+            {(isOwner || isEditor || Boolean(Array.isArray((fullItin as any)?.members) && (fullItin as any).members.some((m: any) => (m.userId != null && currentUser?.id != null && String(m.userId) === String(currentUser.id)) || (m.email && currentUser?.email && m.email.toLowerCase() === currentUser.email.toLowerCase())))) ? (
+              <TouchableOpacity
+                style={[styles.circleBtn, { backgroundColor: '#B0522F', borderColor: '#B0522F' }]}
+                onPress={handleOpenItineraryChat}
+                disabled={openingChat}
+                activeOpacity={0.8}
+                accessibilityLabel="Tạo hoặc mở nhóm chat chuyến đi"
+              >
+                {openingChat ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <FontAwesome name="comments-o" size={14} color="#FFFFFF" />
                 )}
               </TouchableOpacity>
             ) : null}
@@ -1452,6 +1494,11 @@ export function ItineraryDetailModal({
           visible={shareOpen}
           itinerary={fullItin}
           onClose={() => setShareOpen(false)}
+        />
+        <ChatModal
+          visible={chatOpen}
+          initialRoomId={chatRoomId}
+          onClose={() => setChatOpen(false)}
         />
       </SafeAreaView>
     </Modal>

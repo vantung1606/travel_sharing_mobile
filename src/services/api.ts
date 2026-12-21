@@ -1385,6 +1385,11 @@ export const chatApi = {
     return mapChatRoom(res.data.data);
   },
 
+  async openItineraryRoom(itineraryId: number): Promise<ChatRoom> {
+    const res = await apiClient.post<ApiResponse<any>>(`/chat/itinerary/${itineraryId}`);
+    return mapChatRoom(res.data.data);
+  },
+
   async getRoomMembers(roomId: number | string): Promise<ChatMember[]> {
     const res = await apiClient.get<ApiResponse<any[]>>(`/chat/rooms/${roomId}/members`);
     return (res.data.data || []).map(mapChatMember);

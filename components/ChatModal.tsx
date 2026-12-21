@@ -2349,6 +2349,42 @@ export function ChatModal({ visible, onClose, initialRoomId, initialUserId }: Ch
         ) : (
           /* ── Thread ─────────────────────────────────────── */
           <View style={[styles.threadScreen, { paddingBottom: keyboardLift }]}>
+            {activeRoom?.itineraryId ? (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  backgroundColor: '#FFFBEB',
+                  borderBottomWidth: 1,
+                  borderBottomColor: '#FDE68A',
+                  paddingHorizontal: 14,
+                  paddingVertical: 8,
+                  gap: 8,
+                }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, gap: 8 }}>
+                  <View
+                    style={{
+                      width: 24,
+                      height: 24,
+                      borderRadius: 6,
+                      backgroundColor: '#B0522F',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                    <FontAwesome name="thumb-tack" size={12} color="#FFFFFF" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 10, fontWeight: '700', color: '#B0522F' }}>
+                      LỊCH TRÌNH ĐÃ GHIM
+                    </Text>
+                    <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '800', color: '#1E1A15' }}>
+                      {activeRoom.itineraryTitle || 'Lịch trình chuyến đi'}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            ) : null}
             <View style={styles.threadBody}>
               {loadingMessages ? (
                 <MessagesSkeleton />

@@ -33,7 +33,6 @@ export function ItineraryAttachCard({ post, canClone = true, cloning, onView, on
   const budget = post.itineraryBudget ?? post.sharedPost?.itineraryBudget;
   const places = post.itineraryPlacesCount ?? post.sharedPost?.itineraryPlacesCount;
   const isAi = post.itineraryIsAi ?? post.sharedPost?.itineraryIsAi;
-  const cover = post.itineraryCoverImageUrl || post.sharedPost?.itineraryCoverImageUrl;
 
   return (
     <TouchableOpacity
@@ -42,13 +41,9 @@ export function ItineraryAttachCard({ post, canClone = true, cloning, onView, on
       style={styles.card}
       accessibilityRole="button"
       accessibilityLabel={`Lịch trình: ${title}. Nhấn để xem chi tiết.`}>
-      {cover ? (
-        <Image source={{ uri: cover }} style={styles.cover} />
-      ) : (
-        <View style={styles.coverFallback}>
-          <FontAwesome name="map-o" size={16} color={WF_PAPER.clay} />
-        </View>
-      )}
+      <View style={styles.coverFallback}>
+        <FontAwesome name="map-o" size={16} color={WF_PAPER.clay} />
+      </View>
       <View style={styles.body}>
         <View style={styles.topRow}>
           <View style={styles.pill}>

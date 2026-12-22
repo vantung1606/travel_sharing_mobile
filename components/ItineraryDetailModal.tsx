@@ -559,16 +559,6 @@ export function ItineraryDetailModal({
     }
     if (!fullItin?.id) return;
 
-    const stopConflict = findTimeConflict(fullItin.details, newStopDay, newStopTime.trim(), editingDetailId);
-    if (stopConflict) {
-      const nextFree = suggestNextFreeTime(fullItin.details, newStopDay, newStopTime.trim(), editingDetailId);
-      showToast({
-        kind: 'error',
-        title: 'Trùng khung giờ',
-        message: `Khung giờ ${stopConflict.hhmm} của Ngày ${newStopDay} đã có "${stopConflict.existingTitle}". Gợi ý: ${nextFree}.`,
-      });
-      return;
-    }
     try {
       setSubmittingEdit(true);
       const normalizedBudget = editBudget.replace(/,/g, '').trim();

@@ -29,6 +29,10 @@ class ChatSocketService {
   private isConnected = false;
   private roomHandlers = new Map<string, Set<RoomMessageHandler>>();
   private roomSubscriptions = new Map<string, StompSubscription>();
+  private typingHandlers = new Map<string, Set<(payload: any) => void>>();
+  private typingSubscriptions = new Map<string, StompSubscription>();
+  private readReceiptHandlers = new Map<string, Set<(payload: any) => void>>();
+  private readReceiptSubscriptions = new Map<string, StompSubscription>();
   private userChatHandlers = new Set<(room: any) => void>();
   private userChatSubscriptions: StompSubscription[] = [];
   private notificationHandlers = new Set<(notif: any) => void>();
@@ -107,6 +111,8 @@ class ChatSocketService {
 
         // Re-subscribe các phòng đang mở sau khi (re)connect
         this.roomHandlers.forEach((_handlers, roomId) => this.ensureRoomSubscription(roomId));
+        this.typingHandlers.forEach((_handlers, roomId) => this.ensureTypingSubscription(roomId));
+        this.readReceiptHandlers.forEach((_handlers, roomId) => this.ensureReadReceiptSubscription(roomId));
         // Re-subscribe các topic hộp thư user thời gian thực
         if (this.lastUserId || this.lastUserEmail) {
           this.ensureUserChatSubscriptions(this.lastUserId, this.lastUserEmail);
@@ -120,6 +126,8 @@ class ChatSocketService {
       onWebSocketClose: () => {
         this.isConnected = false;
         this.roomSubscriptions.clear();
+        this.typingSubscriptions.clear();
+        this.readReceiptSubscriptions.clear();
         this.userChatSubscriptions = [];
         this.notificationSubscriptions = [];
         this.communitySubscription = null;
@@ -365,53 +373,79 @@ class ChatSocketService {
     };
   }
 
+  private ensureTypingSubscription(roomId: string): void {
+    if (!this.isSocketReady() || !this.client || this.typingSubscriptions.has(roomId)) return;
+    const handlers = this.typingHandlers.get(roomId);
+    if (!handlers?.size) return;
+    try {
+      const subscription = this.client.subscribe(`/topic/room.${roomId}/typing`, (frame: IMessage) => {
+        try {
+          const payload = JSON.parse(frame.body);
+          handlers.forEach((handler) => {
+            try {
+              handler(payload);
+            } catch (error) {
+              console.warn('[STOMP] chat handler error:', error);
+            }
+          });
+        } catch {
+          // ignore malformed frames
+        }
+      });
+      this.typingSubscriptions.set(roomId, subscription);
+    } catch (e) {
+      console.warn(`[STOMP] subscribe typing room ${roomId} failed:`, e);
+    }
+  }
+
   /**
    * Đăng ký nhận sự kiện typing (đang soạn tin) của phòng.
    */
   subscribeToTyping(roomId: number | string, handler: (payload: any) => void): () => void {
     const key = String(roomId);
     this.connect();
-
-    let sub: StompSubscription | null = null;
-    const topic = `/topic/room.${key}/typing`;
-
-    const doSub = () => {
-      if (!this.isSocketReady() || !this.client) return;
-      try {
-        sub = this.client.subscribe(topic, (frame: IMessage) => {
-          try {
-            const data = JSON.parse(frame.body);
-            handler(data);
-          } catch {
-            // ignore
-          }
-        });
-      } catch (e) {
-        console.warn(`[STOMP] subscribe typing room ${key} failed:`, e);
-      }
-    };
-
-    if (this.isSocketReady()) {
-      doSub();
-    } else {
-      const interval = setInterval(() => {
-        if (this.isSocketReady()) {
-          clearInterval(interval);
-          doSub();
-        }
-      }, 200);
-      setTimeout(() => clearInterval(interval), 5000);
-    }
+    const handlers = this.typingHandlers.get(key) ?? new Set<(payload: any) => void>();
+    handlers.add(handler);
+    this.typingHandlers.set(key, handlers);
+    this.ensureTypingSubscription(key);
 
     return () => {
-      if (sub) {
-        try {
-          sub.unsubscribe();
-        } catch {
-          // ignore
-        }
+      const currentHandlers = this.typingHandlers.get(key);
+      if (!currentHandlers) return;
+      currentHandlers.delete(handler);
+      if (currentHandlers.size > 0) return;
+      this.typingHandlers.delete(key);
+      const subscription = this.typingSubscriptions.get(key);
+      if (subscription) {
+        try { subscription.unsubscribe(); } catch {}
+        this.typingSubscriptions.delete(key);
       }
     };
+  }
+
+  private ensureReadReceiptSubscription(roomId: string): void {
+    if (!this.isSocketReady() || !this.client || this.readReceiptSubscriptions.has(roomId)) return;
+    const handlers = this.readReceiptHandlers.get(roomId);
+    if (!handlers?.size) return;
+    try {
+      const subscription = this.client.subscribe(`/topic/room.${roomId}/read`, (frame: IMessage) => {
+        try {
+          const payload = JSON.parse(frame.body);
+          handlers.forEach((handler) => {
+            try {
+              handler(payload);
+            } catch (error) {
+              console.warn('[STOMP] chat handler error:', error);
+            }
+          });
+        } catch {
+          // ignore malformed frames
+        }
+      });
+      this.readReceiptSubscriptions.set(roomId, subscription);
+    } catch (e) {
+      console.warn(`[STOMP] subscribe read room ${roomId} failed:`, e);
+    }
   }
 
   /**
@@ -420,45 +454,21 @@ class ChatSocketService {
   subscribeToReadReceipt(roomId: number | string, handler: (payload: any) => void): () => void {
     const key = String(roomId);
     this.connect();
-
-    let sub: StompSubscription | null = null;
-    const topic = `/topic/room.${key}/read`;
-
-    const doSub = () => {
-      if (!this.isSocketReady() || !this.client) return;
-      try {
-        sub = this.client.subscribe(topic, (frame: IMessage) => {
-          try {
-            const data = JSON.parse(frame.body);
-            handler(data);
-          } catch {
-            // ignore
-          }
-        });
-      } catch (e) {
-        console.warn(`[STOMP] subscribe read room ${key} failed:`, e);
-      }
-    };
-
-    if (this.isSocketReady()) {
-      doSub();
-    } else {
-      const interval = setInterval(() => {
-        if (this.isSocketReady()) {
-          clearInterval(interval);
-          doSub();
-        }
-      }, 200);
-      setTimeout(() => clearInterval(interval), 5000);
-    }
+    const handlers = this.readReceiptHandlers.get(key) ?? new Set<(payload: any) => void>();
+    handlers.add(handler);
+    this.readReceiptHandlers.set(key, handlers);
+    this.ensureReadReceiptSubscription(key);
 
     return () => {
-      if (sub) {
-        try {
-          sub.unsubscribe();
-        } catch {
-          // ignore
-        }
+      const currentHandlers = this.readReceiptHandlers.get(key);
+      if (!currentHandlers) return;
+      currentHandlers.delete(handler);
+      if (currentHandlers.size > 0) return;
+      this.readReceiptHandlers.delete(key);
+      const subscription = this.readReceiptSubscriptions.get(key);
+      if (subscription) {
+        try { subscription.unsubscribe(); } catch {}
+        this.readReceiptSubscriptions.delete(key);
       }
     };
   }
@@ -625,6 +635,18 @@ class ChatSocketService {
     });
     this.roomSubscriptions.clear();
     this.roomHandlers.clear();
+
+    this.typingSubscriptions.forEach((sub) => {
+      try { sub.unsubscribe(); } catch {}
+    });
+    this.typingSubscriptions.clear();
+    this.typingHandlers.clear();
+
+    this.readReceiptSubscriptions.forEach((sub) => {
+      try { sub.unsubscribe(); } catch {}
+    });
+    this.readReceiptSubscriptions.clear();
+    this.readReceiptHandlers.clear();
 
     this.userChatSubscriptions.forEach((s) => {
       try {

@@ -7,7 +7,7 @@ import {
 } from 'react-native';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Text, TextInput } from '@/components/Themed';
-import { itineraryApi } from '@/src/services/api';
+import { itineraryApi, chatApi } from '@/src/services/api';
 import { authStorage } from '@/src/services/authStorage';
 import { showToast } from '@/components/Toast';
 
@@ -46,6 +46,9 @@ export function ItineraryExpensesMembersSection({
   const [memberEmail, setMemberEmail] = useState('');
   const [memberRole, setMemberRole] = useState<'VIEWER' | 'EDITOR'>('VIEWER');
   const [submittingMember, setSubmittingMember] = useState(false);
+  const [memberSuggestions, setMemberSuggestions] = useState<any[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [searchingUsers, setSearchingUsers] = useState(false);
 
   const loadData = useCallback(async () => {
     if (!itineraryId) return;
@@ -77,6 +80,45 @@ export function ItineraryExpensesMembersSection({
     }, 0);
     return () => clearTimeout(timer);
   }, [loadData]);
+
+  // Gợi ý tài khoản Wayfare khi gõ email / tên để mời bạn đồng hành
+  useEffect(() => {
+    if (!isOwner || mode !== 'members') return;
+    const kw = memberEmail.trim();
+    if (!kw) {
+      setMemberSuggestions([]);
+      setSearchingUsers(false);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setSearchingUsers(true);
+      try {
+        const list = await chatApi.getAvailableUsers(kw);
+        if (cancelled) return;
+        const existingEmails = new Set(
+          [
+            detailCreator.email || creatorEmail || '',
+            ...members.map((m) => m.email || ''),
+          ]
+            .map((e) => String(e).trim().toLowerCase())
+            .filter(Boolean)
+        );
+        const filtered = (Array.isArray(list) ? list : [])
+          .filter((u) => u?.email && !existingEmails.has(String(u.email).trim().toLowerCase()))
+          .slice(0, 5);
+        setMemberSuggestions(filtered);
+      } catch {
+        if (!cancelled) setMemberSuggestions([]);
+      } finally {
+        if (!cancelled) setSearchingUsers(false);
+      }
+    }, 220);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isOwner, mode, memberEmail, detailCreator.email, creatorEmail, members]);
 
   const rawOwnerEmail = (detailCreator.email || creatorEmail || '').trim().toLowerCase();
   const ownerFromMembers = members.find(
@@ -283,20 +325,70 @@ export function ItineraryExpensesMembersSection({
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <TextInput
                 style={[styles.input, { flex: 1 }]}
-                placeholder="Nhập email tài khoản Wayfare..."
+                placeholder="Nhập email hoặc tên tài khoản Wayfare..."
                 placeholderTextColor="#94A3B8"
                 keyboardType="email-address"
                 autoCapitalize="none"
                 value={memberEmail}
-                onChangeText={setMemberEmail}
+                onFocus={() => setShowSuggestions(true)}
+                onChangeText={(txt) => {
+                  setMemberEmail(txt);
+                  setShowSuggestions(true);
+                }}
               />
               <TouchableOpacity
                 style={[styles.primaryBtn, submittingMember && { opacity: 0.6 }]}
                 disabled={submittingMember}
-                onPress={handleAddMember}>
+                onPress={() => {
+                  setShowSuggestions(false);
+                  handleAddMember();
+                }}>
                 <Text style={styles.primaryBtnText}>{submittingMember ? '...' : 'Mời'}</Text>
               </TouchableOpacity>
             </View>
+            {showSuggestions && memberEmail.trim().length > 0 && (searchingUsers || memberSuggestions.length > 0) && (
+              <View
+                style={{
+                  marginTop: 6,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: '#E2E8F0',
+                  backgroundColor: '#FFFFFF',
+                  overflow: 'hidden',
+                }}>
+                {searchingUsers && memberSuggestions.length === 0 ? (
+                  <View style={{ padding: 10, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <ActivityIndicator size="small" color="#C25934" />
+                    <Text style={{ fontSize: 12, color: '#64748B' }}>Đang tìm tài khoản Wayfare...</Text>
+                  </View>
+                ) : (
+                  memberSuggestions.map((u, idx) => {
+                    const displayName = u.fullName || u.name || u.email;
+                    return (
+                      <TouchableOpacity
+                        key={String(u.id || u.email)}
+                        onPress={() => {
+                          setMemberEmail(u.email);
+                          setShowSuggestions(false);
+                        }}
+                        style={{
+                          paddingHorizontal: 12,
+                          paddingVertical: 9,
+                          borderTopWidth: idx === 0 ? 0 : 1,
+                          borderTopColor: '#F1F5F9',
+                        }}>
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }} numberOfLines={1}>
+                          {displayName}
+                        </Text>
+                        <Text style={{ fontSize: 11, color: '#64748B' }} numberOfLines={1}>
+                          {u.email}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })
+                )}
+              </View>
+            )}
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
               {(['VIEWER', 'EDITOR'] as const).map((r) => {
                 const active = memberRole === r;

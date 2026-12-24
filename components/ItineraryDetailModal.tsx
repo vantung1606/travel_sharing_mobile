@@ -207,7 +207,7 @@ export function ItineraryDetailModal({
     if (fullItin.creatorEmail && currentUser.email) {
       return fullItin.creatorEmail.toLowerCase() === currentUser.email.toLowerCase();
     }
-    return true;
+    return false;
   }, [currentUser, fullItin]);
 
   const effectiveCanEdit = Boolean(canEdit && isOwner);
@@ -222,7 +222,8 @@ export function ItineraryDetailModal({
     });
   }, [currentUser, fullItin]);
 
-  const effectiveCanEditDetails = Boolean(canEdit && (isOwner || isEditor));
+  // Đồng bộ Web (bfcf70a): OWNER hoặc EDITOR từ CSDL luôn thấy nút thêm/sửa/xóa điểm dừng kể cả khi mở từ Cộng đồng (canEdit=false)
+  const effectiveCanEditDetails = Boolean(isOwner || isEditor);
 
   const handleShareTrip = () => {
     if (fullItin) setShareOpen(true);

@@ -23,6 +23,7 @@ import { SERIF_FONT } from '@/constants/Typography';
 import { AppOverlay } from '@/components/ui/AppOverlay';
 import { ToastHost, showToast } from '@/components/Toast';
 import { RichTextToolbar } from '@/components/community/RichTextToolbar';
+import { MentionSuggestions } from '@/components/community/MentionSuggestions';
 import { AddPlaceModal } from '@/components/explore/AddPlaceModal';
 import {
   postApi,
@@ -439,6 +440,7 @@ export function CreatePostModal({ visible, editingPost, initialPlaceId, onClose,
                 accessibilityLabel="Nội dung bài viết, bắt buộc"
                 multiline
               />
+              <MentionSuggestions text={content} onSelect={setContent} enabled={visible} />
 
               <Text style={styles.label}>Chủ đề</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>

@@ -18,6 +18,7 @@ import { ActionSheet, ActionSheetOption } from '@/components/community/ActionShe
 import { ImageLightbox } from '@/components/community/ImageLightbox';
 import { ItineraryAttachCard } from '@/components/community/ItineraryAttachCard';
 import { PlaceAttachCard } from '@/components/community/PlaceAttachCard';
+import { MentionSuggestions } from '@/components/community/MentionSuggestions';
 import { PostMedia } from '@/components/community/PostMedia';
 import { UniversalReportModal } from '@/components/UniversalReportModal';
 import {
@@ -637,6 +638,7 @@ export function PostDetailModal({
                     </TouchableOpacity>
                   </View>
                 ) : null}
+                <MentionSuggestions text={input} onSelect={setInput} enabled={visible && !!session} />
                 <View style={styles.inputRow}>
                   <TextInput
                     style={styles.input}

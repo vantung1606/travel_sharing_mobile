@@ -1590,6 +1590,51 @@ BẮT BUỘC TRẢ VỀ DUY NHẤT 1 ĐỐI TƯỢNG JSON HỢP LỆ (KHÔNG DÙ
                       <TextInput style={[styles.modalInput, styles.manualCostInput]} placeholder="Chi phí (đ)" placeholderTextColor={DS_COLOR.inkMuted}
                         value={stop.cost} onChangeText={value => updateManualStop(dayIndex, stop.id, 'cost', value.replace(/\D/g, ''))} keyboardType="numeric" />
                     </View>
+                    {(() => {
+                      const usedTimes = new Set(
+                        day.stops
+                          .filter(item => item.id !== stop.id)
+                          .map(item => item.time.trim())
+                          .filter(t => /^([01]?\d|2[0-3]):[0-5]\d$/.test(t))
+                      );
+                      const curTrim = stop.time.trim();
+                      const isDup = /^([01]?\d|2[0-3]):[0-5]\d$/.test(curTrim) && usedTimes.has(curTrim);
+                      return (
+                        <View style={{ gap: 4 }}>
+                          <View style={styles.manualQuickTimeRow}>
+                            <Text style={styles.manualQuickTimeLabel}>Gợi ý:</Text>
+                            {['08:30', '10:00', '14:00', '16:00', '18:30', '20:00'].map((t) => {
+                              const isSelected = curTrim === t;
+                              const isUsed = usedTimes.has(t);
+                              return (
+                                <TouchableOpacity
+                                  key={t}
+                                  style={[
+                                    styles.manualQuickTimeChip,
+                                    isUsed && !isSelected && styles.manualQuickTimeChipUsed,
+                                    isSelected && (isUsed ? styles.manualQuickTimeChipUsedActive : styles.manualQuickTimeChipActive),
+                                  ]}
+                                  onPress={() => updateManualStop(dayIndex, stop.id, 'time', t)}>
+                                  <Text
+                                    style={[
+                                      styles.manualQuickTimeChipText,
+                                      isUsed && !isSelected && styles.manualQuickTimeChipTextUsed,
+                                      isSelected && (isUsed ? styles.manualQuickTimeChipTextUsed : styles.manualQuickTimeChipTextActive),
+                                    ]}>
+                                    {t}
+                                  </Text>
+                                </TouchableOpacity>
+                              );
+                            })}
+                          </View>
+                          {isDup && (
+                            <Text style={styles.manualTimeDupText}>
+                              ⚠ Giờ {curTrim} đã trùng với điểm dừng khác trong Ngày {dayIndex + 1}.
+                            </Text>
+                          )}
+                        </View>
+                      );
+                    })()}
                     <TextInput style={styles.modalInput} placeholder="Địa chỉ (tùy chọn)" placeholderTextColor={DS_COLOR.inkMuted}
                       value={stop.address} onChangeText={value => updateManualStop(dayIndex, stop.id, 'address', value)} />
                     <TextInput style={styles.modalInput} placeholder="Ghi chú (tùy chọn)" placeholderTextColor={DS_COLOR.inkMuted}
@@ -2048,6 +2093,53 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   manualTimeInput: { width: 90 },
+  manualQuickTimeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 5,
+  },
+  manualQuickTimeLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: DS_COLOR.inkMuted,
+  },
+  manualQuickTimeChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: DS_COLOR.line,
+    backgroundColor: DS_COLOR.surface,
+  },
+  manualQuickTimeChipActive: {
+    backgroundColor: DS_COLOR.accent,
+    borderColor: DS_COLOR.accent,
+  },
+  manualQuickTimeChipUsed: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FCD34D',
+  },
+  manualQuickTimeChipUsedActive: {
+    backgroundColor: '#FEF3C7',
+    borderColor: '#D97706',
+  },
+  manualQuickTimeChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: DS_COLOR.inkSecondary,
+  },
+  manualQuickTimeChipTextActive: {
+    color: '#FFFFFF',
+  },
+  manualQuickTimeChipTextUsed: {
+    color: '#92400E',
+  },
+  manualTimeDupText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#B45309',
+  },
   manualCostInput: { flex: 1, minWidth: 0 },
   addStopButton: {
     minHeight: 44,

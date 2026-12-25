@@ -20,7 +20,7 @@ import { itineraryApi, chatApi, uploadApi, ItineraryItem, ItineraryDetailItem } 
 import { ChatModal } from '@/components/ChatModal';
 import { authStorage } from '@/src/services/authStorage';
 import { getItineraryDayCount } from '@/src/utils/itinerary';
-import { findTimeConflict, suggestNextFreeTime } from '@/src/utils/itineraryTimeUtils';
+import { findTimeConflict, suggestNextFreeTime, normalizeHHMM } from '@/src/utils/itineraryTimeUtils';
 import { ItineraryExpensesMembersSection } from '@/components/itinerary/ItineraryExpensesMembersSection';
 import { ItineraryShareSheet } from '@/components/itinerary/ItineraryShareSheet';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
@@ -1135,29 +1135,71 @@ export function ItineraryDetailModal({
 
                 {/* Giờ */}
                 <Text style={styles.fieldLabel}>Thời gian (VD: 08:30)</Text>
-                <TextInput
-                  style={styles.fieldInput}
-                  value={newStopTime}
-                  onChangeText={setNewStopTime}
-                  placeholder="08:30"
-                  placeholderTextColor="#8A7F70"
-                  keyboardType="numbers-and-punctuation"
-                  maxLength={5}
-                />
                 {(() => {
-                  const stopConflict = findTimeConflict(fullItin?.details, newStopDay, newStopTime, editingDetailId);
-                  if (!stopConflict) return null;
-                  const freeSlot = suggestNextFreeTime(fullItin?.details, newStopDay, newStopTime, editingDetailId);
+                  const activeHHMM = normalizeHHMM(newStopTime);
+                  const stopConflict = activeHHMM
+                    ? findTimeConflict(fullItin?.details, newStopDay, activeHHMM, editingDetailId)
+                    : null;
+                  const freeSlot = stopConflict
+                    ? suggestNextFreeTime(fullItin?.details, newStopDay, activeHHMM || '08:30', editingDetailId)
+                    : null;
                   return (
-                    <View style={{ backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', borderRadius: 10, padding: 10, marginTop: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                      <Text style={{ flex: 1, fontSize: 12, color: '#92400E', fontWeight: '600' }}>
-                        Giờ {stopConflict.hhmm} đã có "{stopConflict.existingTitle}".
-                      </Text>
-                      <TouchableOpacity
-                        onPress={() => setNewStopTime(freeSlot)}
-                        style={{ backgroundColor: '#D97706', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}>
-                        <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '700' }}>Đổi {freeSlot}</Text>
-                      </TouchableOpacity>
+                    <View>
+                      <TextInput
+                        style={[
+                          styles.fieldInput,
+                          stopConflict && styles.fieldInputConflict,
+                        ]}
+                        value={newStopTime}
+                        onChangeText={setNewStopTime}
+                        placeholder="08:30"
+                        placeholderTextColor="#8A7F70"
+                        keyboardType="numbers-and-punctuation"
+                        maxLength={5}
+                      />
+                      <View style={styles.quickTimeRow}>
+                        <Text style={styles.quickTimeLabel}>Gợi ý nhanh:</Text>
+                        {['08:30', '10:00', '14:00', '16:00', '18:30', '20:00'].map((t) => {
+                          const isSelected = activeHHMM === t;
+                          const chipConflict = findTimeConflict(fullItin?.details, newStopDay, t, editingDetailId);
+                          return (
+                            <TouchableOpacity
+                              key={t}
+                              style={[
+                                styles.quickTimeChip,
+                                chipConflict && !isSelected && styles.quickTimeChipConflict,
+                                isSelected && (chipConflict ? styles.quickTimeChipConflictActive : styles.quickTimeChipActive),
+                              ]}
+                              onPress={() => setNewStopTime(t)}>
+                              {chipConflict && (
+                                <View style={[styles.quickTimeDot, isSelected && styles.quickTimeDotActive]} />
+                              )}
+                              <Text
+                                style={[
+                                  styles.quickTimeChipText,
+                                  chipConflict && !isSelected && styles.quickTimeChipTextConflict,
+                                  isSelected && (chipConflict ? styles.quickTimeChipTextConflict : styles.quickTimeChipTextActive),
+                                ]}>
+                                {t}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                      {stopConflict ? (
+                        <View style={{ backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', borderRadius: 10, padding: 10, marginTop: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                          <Text style={{ flex: 1, fontSize: 12, color: '#92400E', fontWeight: '600' }}>
+                            Giờ {stopConflict.hhmm} đã có "{stopConflict.existingTitle}".
+                          </Text>
+                          <TouchableOpacity
+                            onPress={() => setNewStopTime(freeSlot || '09:00')}
+                            style={{ backgroundColor: '#D97706', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}>
+                            <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '700' }}>Đổi {freeSlot}</Text>
+                          </TouchableOpacity>
+                        </View>
+                      ) : activeHHMM ? (
+                        <Text style={styles.timeOkText}>✓ Giờ {activeHHMM} còn trống</Text>
+                      ) : null}
                     </View>
                   );
                 })()}
@@ -2036,6 +2078,73 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     fontSize: 13,
     color: '#1E1A15',
+  },
+  fieldInputConflict: {
+    borderColor: '#D97706',
+    backgroundColor: '#FFFBEB',
+  },
+  quickTimeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 6,
+  },
+  quickTimeLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#8A7F70',
+    marginRight: 2,
+  },
+  quickTimeChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#D9CDBE',
+    backgroundColor: '#FFFDF8',
+  },
+  quickTimeChipActive: {
+    backgroundColor: '#B0522F',
+    borderColor: '#B0522F',
+  },
+  quickTimeChipConflict: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FCD34D',
+  },
+  quickTimeChipConflictActive: {
+    backgroundColor: '#FEF3C7',
+    borderColor: '#D97706',
+    borderWidth: 1.5,
+  },
+  quickTimeDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#F59E0B',
+  },
+  quickTimeDotActive: {
+    backgroundColor: '#D97706',
+  },
+  quickTimeChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#5A5146',
+  },
+  quickTimeChipTextActive: {
+    color: '#FFFDF8',
+  },
+  quickTimeChipTextConflict: {
+    color: '#92400E',
+  },
+  timeOkText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#047857',
+    marginTop: 5,
   },
   dayPickRow: {
     flexDirection: 'row',

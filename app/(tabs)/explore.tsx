@@ -1121,12 +1121,31 @@ export default function ExploreScreen() {
                     return (
                       <TouchableOpacity
                         key={slot.id}
-                        style={[styles.timeSlotBtn, isSelected && styles.timeSlotBtnActive]}
+                        style={[
+                          styles.timeSlotBtn,
+                          slotConflict && !isSelected && styles.timeSlotBtnConflict,
+                          isSelected && (slotConflict ? styles.timeSlotBtnConflictActive : styles.timeSlotBtnActive),
+                        ]}
                         onPress={() => setPlanTimeSlot(slot.id as any)}>
-                        <Text style={[styles.timeSlotBtnLabel, isSelected && styles.timeSlotBtnLabelActive]}>
-                          {slot.label}{slotConflict ? ' (Đã có lịch)' : ''}
+                        {slotConflict && (
+                          <View style={styles.timeSlotBadge}>
+                            <Text style={styles.timeSlotBadgeText}>Đã có lịch</Text>
+                          </View>
+                        )}
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            styles.timeSlotBtnLabel,
+                            slotConflict && styles.timeSlotBtnLabelWithBadge,
+                            isSelected && (slotConflict ? styles.timeSlotBtnLabelConflict : styles.timeSlotBtnLabelActive),
+                          ]}>
+                          {slot.label}
                         </Text>
-                        <Text style={[styles.timeSlotBtnSub, isSelected && styles.timeSlotBtnSubActive]}>
+                        <Text
+                          style={[
+                            styles.timeSlotBtnSub,
+                            isSelected && (slotConflict ? styles.timeSlotBtnSubConflict : styles.timeSlotBtnSubActive),
+                          ]}>
                           {slot.sub}
                         </Text>
                       </TouchableOpacity>
@@ -1596,31 +1615,71 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   timeSlotBtn: {
+    position: 'relative',
     width: '48%',
-    padding: 10,
+    flexGrow: 1,
+    minHeight: 68,
+    justifyContent: 'center',
+    padding: 12,
     borderRadius: DS_RADIUS.md,
     backgroundColor: DS_COLOR.surfaceMuted,
+    borderWidth: 1,
+    borderColor: DS_COLOR.line,
   },
   timeSlotBtnActive: {
     backgroundColor: DS_COLOR.accentSoft,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: DS_COLOR.accent,
+  },
+  timeSlotBtnConflict: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FDE68A',
+  },
+  timeSlotBtnConflictActive: {
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1.5,
+    borderColor: '#D97706',
+  },
+  timeSlotBadge: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 999,
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FCD34D',
+  },
+  timeSlotBadgeText: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: '#92400E',
   },
   timeSlotBtnLabel: {
     fontSize: DS_TYPE.meta,
-    fontWeight: '600',
+    fontWeight: '700',
     color: DS_COLOR.ink,
+  },
+  timeSlotBtnLabelWithBadge: {
+    paddingRight: 58,
   },
   timeSlotBtnLabelActive: {
     color: DS_COLOR.accent,
   },
+  timeSlotBtnLabelConflict: {
+    color: '#92400E',
+  },
   timeSlotBtnSub: {
     fontSize: DS_TYPE.caption,
     color: DS_COLOR.inkMuted,
-    marginTop: 2,
+    marginTop: 3,
   },
   timeSlotBtnSubActive: {
     color: DS_COLOR.accent,
+  },
+  timeSlotBtnSubConflict: {
+    color: '#B45309',
   },
   customTimeRow: {
     flexDirection: 'row',

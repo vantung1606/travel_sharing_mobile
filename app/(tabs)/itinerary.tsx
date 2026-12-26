@@ -173,14 +173,12 @@ export default function ItineraryScreen() {
     if (!pickPlaceForTrip || !trip?.id || addingSuggestedToTrip) return;
     setAddingSuggestedToTrip(true);
     try {
-      const existingCount = Array.isArray(trip.details) ? trip.details.filter(d => Number(d.dayNumber) === 1).length : 0;
       await itineraryApi.addDetail(trip.id, {
         placeId: pickPlaceForTrip.id,
         locationName: pickPlaceForTrip.name,
         locationAddress: pickPlaceForTrip.address || `${pickPlaceForTrip.city || 'Việt Nam'}, Việt Nam`,
         category: pickPlaceForTrip.category || 'Khám phá',
         dayNumber: 1,
-        visitOrder: existingCount + 1,
         startTime: '09:00:00',
         estimatedCost: Number(pickPlaceForTrip.ticketPrice) || 0,
       });
